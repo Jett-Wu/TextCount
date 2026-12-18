@@ -1,63 +1,72 @@
-<div align="center">
+<h1 align="center">
+  <a href="https://jett-wu.github.io/TextCount/"><img src="docs/textcount-banner.svg" width="1200" alt="TextCount"></a>
+</h1>
 
-# TextCount
+<p align="center">
+  <strong>中英混排字数统计，正文只在浏览器里处理。</strong><br>
+  <a href="https://jett-wu.github.io/TextCount/"><strong>在线使用 ↗</strong></a> ·
+  <a href="#计数规则">计数规则</a> · <a href="README.md">English</a>
+</p>
 
-**本地优先的中英混排文字统计工具。**
+粘贴稿件或导入 PDF、DOCX、DOC 文件。选中一段文字，就能并排查看选区和全文的统计结果。切换计数规则，两列数字会一起更新。
 
-字数、词频、词云 —— 全部在浏览器里完成。
+<p align="center">
+  <a href="docs/screenshot-zh.png"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/phone-zh-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/phone-zh.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-zh-dark.png">
+    <img src="docs/screenshot-zh.png" width="1100" alt="选中灯塔日志中的一行，对照选区和全文的汉字、英文单词、数字串及标点数">
+  </picture></a><br>
+  <sub>选中的一行有 15 个字词（3 个汉字、10 个英文单词、2 组数字），含空白共 61 个字符。</sub>
+</p>
 
-### ▶ [jett-wu.github.io/TextCount](https://jett-wu.github.io/TextCount/)
+## 计数规则
 
-[功能](#功能) · [开发](#开发) · [English](README.md) · **简体中文**
+粘贴 `你好 AI 2026!`，点顶部的「字词」切换计数规则。
 
-[![CI](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml/badge.svg)](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml)
+| 统计项 | 结果 | 怎么算 |
+| --- | ---: | --- |
+| 混合计数 | **4** | 两个汉字、一个英文单词、一组数字。默认不计标点 |
+| 仅汉字 | 2 | 只计「你」和「好」 |
+| 仅英文单词 | 1 | 连续的拉丁字母算一个词 |
+| 字符（不含空白） | 9 | 去掉两个空格，保留标点 |
+| 字符（含空白） | 11 | 数字逐个计，空格和标点也计入 |
 
-</div>
+混合计数时，可分别选择是否计入数字串和标点。每个非空白行算一段，自动折行不分段。
 
-![TextCount](docs/screenshot.png)
+## 核对原文
 
-## 为什么
+- **查找**　选中单行短语，在「查找」里点「查找选中内容」。可同时核对多个词，每个词统计全部匹配，支持定位前 500 处。
+- **符号**　检查 `,` 和 `，` 这类容易混用的标点，逐处跳回原文。
+- **分析**　点选段落、词频榜上的词或[词云](docs/word-cloud-zh.png)中的词，即可跳回原文。词云可导出 SVG 或长边 3000 像素的 PNG。
 
-大多数在线字数统计工具会上传你的文本、要求登录，或者在旁边挂广告。TextCount 是一个纯静态页面，
-所有计算都在本地完成：没有账号、没有埋点，页面加载之后不再发起任何网络请求。
+界面支持简体中文、英语、日语、西班牙语和法语。主题默认跟随系统，也可指定浅色或深色。
 
-## 功能
+<details>
+<summary><strong>文档导入与隐私</strong></summary>
 
-- **中英混排计数**，口径与 Word 的「字数」一致 —— 汉字逐字计一，英文按词计一，标点不计入主数字。
-- **查找、标点审查与分析** —— 段落分布、词频、词云，按需计算。
-- **词云**可调整词数与比例（1:1 · 4:3 · 16:9 · 16:10），导出 SVG 或 3000 像素 PNG。
-- **本地导入 PDF / DOCX / DOC**，只有在你选中文件时才下载解析器。
-- **五种界面语言**，明暗主题，支持键盘与触屏。
+单个文件最大 50 MiB。PDF 只提取文字层，扫描图片需要先做 OCR。DOCX 和 Word 97–2003 DOC 提取正文与表格，旧版 DOC 可能包含修订内容。已有正文时会先询问是否替换。
 
-## 隐私
+TextCount 不上传正文或文件，不将正文写入网址或本地存储。应用只保存语言、主题和计数偏好，刷新前请复制要保留的内容。解析器、词云和后台计算脚本按需从本站加载。托管服务可能保留常规访问日志。
 
-文本只存在于浏览器内存中：不上传、不写入 `localStorage`、不放进 URL —— 刷新即清空。
-只有偏好设置（主题、语言、计数规则）会被记住。
+</details>
 
-页面由 GitHub Pages 托管，它会保留常规访问日志；你的文本不会到达那里，到达的只是对静态文件的请求。
+<details>
+<summary><strong>本地开发</strong></summary>
 
-> [!NOTE]
-> 「本地处理」不等于「可离线使用」—— 首次访问仍然需要网络来获取页面本身。
+使用 Node 24 和 npm。
 
-## 开发
-
-```bash
+```sh
 npm ci
-npm run dev        # 启动 Vite 开发服务器
-npm run build      # 类型检查 + 构建到 dist/
-npm run preview    # 本地预览构建产物
+npm run dev
+npm run build
+npm run preview
 ```
 
-Node 24。构建产物发布在 `/TextCount/` 子路径下，与 GitHub Pages 的路径一致，所以
-`npm run preview` 的地址是 <http://127.0.0.1:4173/TextCount/>。这个路径很关键：Vite 会给每个
-资源 URL 加上它，一旦名称或大小写不匹配，部署后整个包都会 404。
+默认预览地址为 <http://127.0.0.1:4173/TextCount/>。部署路径 `/TextCount/` 区分大小写。
 
-### 几条设计说明
+[计数引擎](src/core/count.ts)独立于界面。长文优先交给 Web Worker，切换口径复用已有统计。百万字符首次排版仍可能出现短暂停顿。
 
-- `src/core/` 存放全部计数规则，不依赖 DOM、框架与 Node，因此同一份代码可以在主线程、Worker 与测试中运行。
-- 计数从不截断或抽样。后台 Worker 不可用时，扫描回退到主线程并明确提示，而不是静默降级。
-- 一百万字符：约 3 ms 同步计算，无超过 50 ms 的长任务，按键延迟约 3.5 ms。首屏体积 39 kB（gzip）。
+</details>
 
-## 许可证
-
-MIT —— 见 [LICENSE](LICENSE)。
+[MIT](LICENSE) · [![CI](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml/badge.svg)](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml)

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="256" viewBox="0 0 1200 256" role="img" aria-labelledby="title description">
+  <title id="title">TextCount</title>
+  <desc id="description">An open book with a line of text selected on the right page.</desc>
+  <defs>
+    <linearGradient id="ink" x2="1" y2=".28">
+      <stop stop-color="#15152b"/><stop offset=".55" stop-color="#222047"/><stop offset="1" stop-color="#302966"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#9785ff" stop-opacity=".42"/><stop offset="1" stop-color="#6b5df8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x2=".35" y2="1">
+      <stop stop-color="#a69cff"/><stop offset="1" stop-color="#6254dc"/>
+    </linearGradient>
+    <linearGradient id="paper">
+      <stop stop-color="#766cca"/><stop offset=".09" stop-color="#b5b3ff"/><stop offset=".43" stop-color="#edeaff"/><stop offset="1" stop-color="#a49cf6"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#8781e0"/><stop offset=".42" stop-color="#d4d2ff"/><stop offset="1" stop-color="#9894f3"/>
+    </linearGradient>
+    <linearGradient id="line" x2="0" y2="1">
+      <stop stop-color="#3c317f"/><stop offset="1" stop-color="#645cb1"/>
+    </linearGradient>
+    <linearGradient id="turn">
+      <stop stop-color="#cbc7ff"/><stop offset=".27" stop-color="#8176d8"/><stop offset=".7" stop-color="#5c54ae"/><stop offset="1" stop-color="#34326f"/>
+    </linearGradient>
+    <linearGradient id="gild">
+      <stop stop-color="#f5f2ff"/><stop offset=".63" stop-color="#c6c4ff"/><stop offset="1" stop-color="#9994fb"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#c8c4ff"/>
+    </pattern>
+    <linearGradient id="fade"><stop offset=".32" stop-color="#000"/><stop offset=".61" stop-color="#fff"/></linearGradient>
+    <mask id="field"><rect width="1200" height="256" fill="url(#fade)"/></mask>
+    <clipPath id="frame"><rect width="1200" height="256" rx="20"/></clipPath>
+    <path id="leaf" d="M0 0C60-38 125-17 228 0L279 128C169 112 85 88 0 140Z"/>
+    <g id="pages" stroke-linejoin="round">
+      <path d="M0 18Q95-10 239 14L294 149Q113 112 0 162" fill="#514596" stroke="#aca3fc" stroke-width="2"/>
+      <g stroke="url(#edge)" stroke-width="1.2" fill="#494389">
+        <use xlink:href="#leaf" transform="translate(0 18) scale(1.035 1)"/>
+        <use xlink:href="#leaf" transform="translate(0 15) scale(1.03 1)"/>
+        <use xlink:href="#leaf" transform="translate(0 12) scale(1.025 1)"/>
+        <use xlink:href="#leaf" transform="translate(0 9) scale(1.02 1)"/>
+        <use xlink:href="#leaf" transform="translate(0 6) scale(1.015 1)"/>
+        <use xlink:href="#leaf" transform="translate(0 3) scale(1.01 1)"/>
+      </g>
+      <use xlink:href="#leaf" fill="url(#paper)" stroke="#edeaff" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="256" fill="url(#ink)"/>
+    <ellipse cx="848" cy="111" rx="485" ry="320" fill="url(#light)"/>
+    <rect width="1200" height="256" fill="url(#grid)" mask="url(#field)" opacity=".2"/>
+    <g transform="translate(60 90) scale(2.375)">
+      <rect width="32" height="32" rx="9" fill="url(#mark)"/>
+      <path d="M7 11V8.5h13V11M13.5 9v14M10.5 23h6M20 17h5m-5 6h3" stroke="white" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="158" y="153" fill="#f7f6ff" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-weight="600" font-size="74" letter-spacing="-2.5">TextCount</text>
+    <g transform="translate(845 73)">
+      <use xlink:href="#pages" transform="scale(-1 1)"/>
+      <use xlink:href="#pages"/>
+      <g fill="url(#turn)" stroke="url(#gild)" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M0 0C-41-36-144-15-219-14L-268 113C-159 111-74 85 0 140Z"/>
+        <path d="M0 0C-48-45-136-17-202-28L-251 98C-122 104-67 73 0 140Z"/>
+        <path d="M0 0C-69-54-137-24-186-45L-227 76C-141 97-54 64 0 140Z"/>
+        <path d="M0 0C-44-48-84-26-149-52L-183 68C-113 97-54 49 0 140Z" fill="url(#paper)"/>
+      </g>
+      <path fill="#4d419e" fill-rule="evenodd" transform="matrix(1 .17 -.235 1 -134 -29)" d="M0 51H2Q6 51 9 44L28-2H31L51 46Q53 51 57 51H59V54H35V51H38Q42 51 40 46L36 36H16L12 46Q10 51 16 51H19V54H0ZM17 32H34L25.5 11Z"/>
+      <g fill="none" stroke="url(#line)" stroke-width="3" stroke-linecap="round">
+        <path d="M-67-13Q-42-10-23 0M-69 0Q-48 2-24 13M-71 13Q-51 15-25 26M-73 26Q-52 28-26 39M-75 39Q-53 41-39 47" opacity=".65"/>
+        <path d="M-154 45C-111 55-60 49-27 70M-157 57C-132 64-95 63-77 66" opacity=".65"/>
+        <path d="M25 15Q80-8 209 17M26 29Q83 6 214 31M27 43Q87 20 221 45M30 85Q92 62 236 87M31 99Q98 76 193 94" stroke-dasharray="41 10 43 10 21 10 29 10 32 10"/>
+      </g>
+      <path d="M27 54Q90 31 226 56L234 77Q93 52 29 75Z" fill="#6551de"/>
+      <path d="M37 62Q92 43 217 65" fill="none" stroke="#f4f2ff" stroke-width="3.5" stroke-dasharray="27 10 45 10 28 10 32 10" stroke-linecap="round"/>
+      <path d="M29 75L26 49M226 56L236 82" stroke="#3b2990" stroke-width="3"/>
+      <g fill="#3b2990"><circle cx="26" cy="49" r="5"/><circle cx="236" cy="82" r="5"/></g>
+    </g>
+  </g>
+</svg>

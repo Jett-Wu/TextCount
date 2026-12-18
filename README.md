@@ -1,72 +1,72 @@
-<div align="center">
+<h1 align="center">
+  <a href="https://jett-wu.github.io/TextCount/"><img src="docs/textcount-banner.svg" width="1200" alt="TextCount"></a>
+</h1>
 
-# TextCount
+<p align="center">
+  <strong>A word and character counter for Chinese and English.</strong><br>
+  <a href="https://jett-wu.github.io/TextCount/"><strong>Open app ↗</strong></a> ·
+  <a href="#counting-rules">Counting rules</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-**A local-first text counter for Chinese and English.**
+Paste a draft or open a PDF, DOCX or DOC file in your browser. Select a passage to compare it with the full text. Both counts update when you change the rules.
 
-Counts, word frequency, word cloud — nothing leaves your browser.
+<p align="center">
+  <a href="docs/screenshot.png"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/phone-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/phone.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+    <img src="docs/screenshot.png" width="1100" alt="A highlighted log entry with counts for the selection and the full text side by side">
+  </picture></a><br>
+  <sub>The selection has 15 words (3 Han characters, 10 English words and 2 numbers) and 61 characters including spaces.</sub>
+</p>
 
-### ▶ [jett-wu.github.io/TextCount](https://jett-wu.github.io/TextCount/)
+## Counting rules
 
-[Features](#features) · [Development](#development) · **English** · [简体中文](README.zh-CN.md)
+Paste `你好 AI 2026!` and click **Words** at the top to switch between counting rules.
 
-[![CI](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml/badge.svg)](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml)
+| Measure | Count | What counts |
+| --- | ---: | --- |
+| Mixed | **4** | Two Han characters, one English word and one number |
+| Han characters | 2 | 你 and 好 |
+| English words | 1 | AI is one run of Latin letters |
+| Characters without spaces | 9 | Letters, Han characters, digits and the exclamation mark |
+| Characters with spaces | 11 | The same nine characters plus two spaces |
 
-</div>
+By default, the mixed count includes numbers and skips punctuation. You can toggle each separately. Every non-blank line counts as a paragraph, even when it wraps on screen.
 
-![TextCount](docs/screenshot.png)
+## Check the original text
 
-## Why
+- **Find a phrase.** Highlight a phrase on one line, open **Find** and choose **Find selection**. Track multiple phrases, count every match and step through the first 500 per phrase.
+- **Check punctuation.** Open **Symbols** to see variants such as `,` and `，` together and jump to them in the text.
+- **Explore the text.** In **Insights**, click a paragraph, a ranked term or a word in the [cloud](docs/word-cloud.png) to find it in the draft. Export the cloud as SVG or PNG (3000 px on the long edge).
 
-Most online counters upload your text, ask you to sign in, or put ads next to it. TextCount is one
-static page that does the arithmetic locally: no account, no analytics, no network requests once
-the page has loaded.
+Choose English, Simplified Chinese, Japanese, Spanish or French. The theme follows your system unless you choose light or dark.
 
-## Features
+<details>
+<summary><strong>File import and privacy</strong></summary>
 
-- **Mixed Chinese/English counting** that follows Word's 字数 convention — Han characters count one
-  each, English words count one each, punctuation stays out of the headline figure.
-- **Find, punctuation inspection and analysis** — paragraph distribution, word frequency, and a
-  word cloud, computed on demand.
-- **Word cloud** with adjustable term count and aspect ratio (1:1 · 4:3 · 16:9 · 16:10), exportable
-  as an SVG or a 3000 px PNG.
-- **Local PDF / DOCX / DOC import.** Parsers download only when you pick a file.
-- **Five languages**, light and dark themes, keyboard and touch friendly.
+Files can be up to 50 MiB. PDFs need a text layer. Scanned images require separate OCR. DOCX and Word 97–2003 DOC imports include body text and tables. Older DOC files can include revisions. TextCount asks before replacing existing text.
 
-## Privacy
+Your text and files stay in your browser. TextCount keeps drafts out of the URL and saves only language, theme and counting preferences. Copy your work before refreshing. Parsers, the word cloud and worker scripts load from this site on demand. The host may keep standard access logs.
 
-Text lives in browser memory. It is never uploaded, never written to `localStorage`, never put in
-the URL — reloading clears the document. Only preferences (theme, language, counting rules) persist.
+</details>
 
-The page is served by GitHub Pages, which keeps ordinary access logs; your text never reaches it,
-only the request for static files.
+<details>
+<summary><strong>Local development</strong></summary>
 
-> [!NOTE]
-> "Processed locally" is not "works offline" — the first visit still needs the network for the page
-> itself.
+Use Node 24 and npm.
 
-## Development
-
-```bash
+```sh
 npm ci
-npm run dev        # Vite dev server
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the built dist/ locally
+npm run dev
+npm run build
+npm run preview
 ```
 
-Node 24. The build is emitted under `/TextCount/` to match the GitHub Pages sub-path, so
-`npm run preview` serves <http://127.0.0.1:4173/TextCount/>. That path is load-bearing: Vite prefixes
-every asset URL with it, and a mismatch 404s the whole bundle once deployed.
+Preview at <http://127.0.0.1:4173/TextCount/>. The deployment path `/TextCount/` is case-sensitive.
 
-### A few design notes
+The [counting engine](src/core/count.ts) runs independently of the UI. Long documents use a Web Worker when available. Changing rules reuses the counts. The browser can still pause when it first lays out a million characters.
 
-- `src/core/` holds every counting rule and stays free of DOM, framework and Node, so the same code
-  runs on the main thread, in a worker, and in tests.
-- Counts are never truncated or sampled. When the background worker is unavailable, the scan falls
-  back to the main thread and says so instead of degrading silently.
-- A million characters: about 3 ms of synchronous work, no long task over 50 ms, roughly 3.5 ms
-  keystroke latency. Initial bundle: 39 kB gzipped.
+</details>
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE) · [![CI](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml/badge.svg)](https://github.com/Jett-Wu/TextCount/actions/workflows/ci.yml)
