@@ -8,7 +8,7 @@
  */
 
 import { findMatches, type MatchResult } from '../core/search';
-import { getText } from './state';
+import { getText, INLINE_ANALYSIS_LIMIT } from './state';
 
 let editor: HTMLTextAreaElement | null = null;
 
@@ -16,41 +16,36 @@ export function registerEditor(element: HTMLTextAreaElement | null): void {
   editor = element;
 }
 
-/**
- * Puts `offset` near the middle of the visible area. `scrollHeight` cannot answer "where is
- * character N", so this counts the logical line the offset sits on and multiplies by the
- * measured line height. Wrapped lines make it approximate; the caret placed by
- * `setSelectionRange` is the authoritative indicator.
- */
-function scrollOffsetIntoView(element: HTMLTextAreaElement, offset: number): void {
-  const value = element.value;
-  let line = 0;
-  for (let i = 0; i < offset && i < value.length; i++) {
-    if (value.charCodeAt(i) === 10) line++;
+interface RangeEditor extends HTMLTextAreaElement {
+  createValueRange?(start: number, end: number): { getBoundingClientRect(): DOMRect; disconnect(): void };
+}
+
+function scrollOffsetIntoView(element: RangeEditor, offset: number): void {
+  if (element.scrollHeight <= element.clientHeight) return;
+  // Native coordinates include soft wraps without laying out a second copy of the document.
+  const range = element.createValueRange?.(offset, offset);
+  if (range) {
+    const rect = range.getBoundingClientRect();
+    range.disconnect();
+    element.scrollTop += rect.top - element.getBoundingClientRect().top + (rect.height - element.clientHeight) / 2;
+  } else {
+    // Older Chromium neither exposes a range nor scrolls the caret on focus.
+    element.scrollTop = element.scrollHeight * offset / Math.max(1, element.textLength) - element.clientHeight / 2;
   }
-  const styles = getComputedStyle(element);
-  const fontSize = Number.parseFloat(styles.fontSize);
-  const lineHeight = Number.parseFloat(styles.lineHeight);
-  const resolvedLineHeight = Number.isFinite(lineHeight) ? lineHeight : fontSize * 1.7;
-  const paddingTop = Number.parseFloat(styles.paddingTop);
-  const centred =
-    (Number.isFinite(paddingTop) ? paddingTop : 0) +
-    line * resolvedLineHeight -
-    element.clientHeight / 2 +
-    resolvedLineHeight / 2;
-  if (Number.isFinite(centred)) element.scrollTop = Math.max(0, centred);
 }
 
 export function revealRange(start: number, end: number): boolean {
   const element = editor;
   if (element === null) return false;
-  const limit = element.value.length;
+  const limit = element.textLength;
   const safeStart = Math.max(0, Math.min(start, limit));
   const safeEnd = Math.max(safeStart, Math.min(end, limit));
 
-  element.focus({ preventScroll: true });
-  element.setSelectionRange(safeStart, safeEnd);
   scrollOffsetIntoView(element, safeStart);
+  // WebKit only scrolls to the selected text when the selection precedes focus.
+  element.setSelectionRange(safeStart, safeEnd);
+  element.focus();
+  element.scrollIntoView({ block: 'nearest' });
   return true;
 }
 
@@ -64,13 +59,13 @@ export function findTermMatches(term: string): MatchResult {
   return findMatches(getText(), term, { caseSensitive: true });
 }
 
-/** Selects the first literal occurrence of `term`. */
-export function locateFirst(term: string, caseSensitive = true): boolean {
-  if (term.length === 0) return false;
-  const result = findMatches(getText(), term, { caseSensitive, maxPositions: 1 });
-  const start = result.positions[0];
-  if (start === undefined) return false;
-  return revealRange(start, start + (result.lengths[0] ?? term.length));
+// Suggest only a complete, single-line target that also fits the Find input.
+export function selectedTerm(): string {
+  if (!editor) return '';
+  const { selectionStart, selectionEnd } = editor;
+  if (selectionEnd - selectionStart > INLINE_ANALYSIS_LIMIT) return '';
+  const value = getText().slice(selectionStart, selectionEnd);
+  return /[\r\n\u2028\u2029]/.test(value) ? '' : value;
 }
 
 export async function copyAllText(): Promise<boolean> {
@@ -84,14 +79,16 @@ export async function copyAllText(): Promise<boolean> {
   }
   const element = editor;
   if (element === null) return false;
+  const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = element;
   try {
     element.focus({ preventScroll: true });
     element.select();
-    const copied = document.execCommand('copy');
-    element.setSelectionRange(0, 0);
-    element.scrollTop = 0;
-    return copied;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    element.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    element.scrollTop = scrollTop;
+    element.scrollLeft = scrollLeft;
   }
 }

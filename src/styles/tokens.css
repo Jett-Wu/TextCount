@@ -15,7 +15,7 @@
   /* Surfaces — page, card, hover, pressed */
   --bg: #f7f7f9;
   --surface: #ffffff;
-  --surface-panel: #f9f9fb;
+  --surface-panel: #fafafc;
   --surface-hover: #f0f0f3;
   --surface-sunken: #eeeef2;
   --border: #e3e4e9;
@@ -33,11 +33,16 @@
    */
 
   /* Accent stays on selection and interaction; large surfaces remain neutral. */
-  --accent: #6559b8;
-  --accent-strong: #54489f;
-  --accent-soft: rgba(101, 89, 184, 0.10);
-  --accent-wash: rgba(101, 89, 184, 0.045);
+  --accent: #594bc0;
+  --accent-strong: #4939aa;
+  --accent-soft: rgba(89, 75, 192, 0.10);
+  --accent-wash: rgba(89, 75, 192, 0.045);
   --on-accent: #ffffff;
+  --ink-teal: #248d8c;
+  --ink-amber: #c78134;
+  --ink-rose: #c36385;
+  --ink-blue: #4981c4;
+  --ink-sage: #68914a;
 
   /* States */
   --warn: #875b29;
@@ -47,7 +52,7 @@
 
   /* Elevation — deliberately barely visible */
   --shadow-sm: 0 1px 2px rgba(16, 20, 30, 0.04);
-  --shadow-card: 0 2px 8px rgba(16, 20, 30, 0.025);
+  --shadow-card: 0 6px 28px rgba(28, 24, 59, 0.035), 0 1px 3px rgba(28, 24, 59, 0.025);
 
   /* Radius */
   --radius-xs: 6px;
@@ -72,10 +77,10 @@
    * the reader lost their place — the opposite of what a side panel is for. The cloud is laid out
    * for whatever width it is given and reports how many words it could place.
    */
-  --sidebar-width: clamp(360px, 23vw, 480px);
+  --sidebar-width: clamp(368px, 28vw, 488px);
   --workspace-bar-height: 56px;
   --touch-target: 44px;
-  --col-gap: 24px;
+  --editor-inset: clamp(24px, 2.6vw, 48px);
 
   /* Type — one scale, used consistently */
   --font-sans:
@@ -85,16 +90,16 @@
 
   /* Bounded growth keeps high-resolution desktops readable without scaling the entire UI. */
   --size-stat: clamp(28px, 0.5vw + 21px, 32px);
-  --size-title: clamp(17px, 0.125vw + 15px, 19px);
-  --size-body: clamp(16px, 0.25vw + 12px, 18px);
-  --size-control: clamp(14px, 0.125vw + 12px, 15px);
-  --size-meta: clamp(13px, 0.125vw + 11px, 14px);
-  --size-micro: 12px; /* the only place small text is allowed */
+  --size-title: clamp(18px, 0.2vw + 16px, 21px);
+  --size-body: clamp(16px, 0.3vw + 13px, 18px);
+  --size-control: clamp(15px, 0.16vw + 12.5px, 16px);
+  --size-meta: clamp(14px, 0.16vw + 11.5px, 15px);
+  --size-micro: clamp(12px, 0.12vw + 10.5px, 14px);
 
   /* Motion — short, interruptible, never on text input */
   --dur-tap: 140ms;
   --dur-tab: 220ms;
-  --dur-panel: 280ms;
+  --dur-panel: 240ms;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -113,11 +118,16 @@
     --text: #e7e8ec;
     --text-muted: #a9adb8;
 
-    --accent: #9daff0;
-    --accent-strong: #bdc9ff;
-    --accent-soft: rgba(157, 175, 240, 0.14);
-    --accent-wash: rgba(157, 175, 240, 0.055);
+    --accent: #adafff;
+    --accent-strong: #cccdff;
+    --accent-soft: rgba(173, 175, 255, 0.14);
+    --accent-wash: rgba(173, 175, 255, 0.055);
     --on-accent: #14161b;
+    --ink-teal: #5acac1;
+    --ink-amber: #e9ac64;
+    --ink-rose: #ed93b5;
+    --ink-blue: #84b6f1;
+    --ink-sage: #9dcb80;
 
     --warn: #cfa268;
     --warn-soft: rgba(207, 162, 104, 0.14);
@@ -143,11 +153,16 @@
   --text: #e7e8ec;
   --text-muted: #a9adb8;
 
-  --accent: #9daff0;
-  --accent-strong: #bdc9ff;
-  --accent-soft: rgba(157, 175, 240, 0.14);
-  --accent-wash: rgba(157, 175, 240, 0.055);
+  --accent: #adafff;
+  --accent-strong: #cccdff;
+  --accent-soft: rgba(173, 175, 255, 0.14);
+  --accent-wash: rgba(173, 175, 255, 0.055);
   --on-accent: #14161b;
+  --ink-teal: #5acac1;
+  --ink-amber: #e9ac64;
+  --ink-rose: #ed93b5;
+  --ink-blue: #84b6f1;
+  --ink-sage: #9dcb80;
 
   --warn: #cfa268;
   --warn-soft: rgba(207, 162, 104, 0.14);

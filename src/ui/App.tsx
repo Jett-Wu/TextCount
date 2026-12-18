@@ -61,9 +61,7 @@ function TopBar() {
   return (
     <header class="topbar">
       <div class="brand">
-        <span class="brand__mark" aria-hidden="true">
-          T
-        </span>
+        <img class="brand__mark" src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
         <span class="brand__name">{t('app.name')}</span>
       </div>
 
@@ -142,27 +140,32 @@ function Stats() {
   const t = useTranslate();
   const stats = useStore(appStore, (state) => state.stats);
   const metric = useStore(appStore, (state) => state.countSettings.primaryMetric);
+  const computing = useStore(appStore, (state) => state.computing);
+  const items = [
+    { key: 'primary', label: t(`headline.primary.${metric}`), target: '.rule-trigger', title: t('stats.rules.open') },
+    { key: 'graphemes', label: t('headline.graphemes') + t('headline.graphemesNote'), target: '#textcount-structure', title: t('stats.group.structure') },
+    { key: 'paragraphs', label: t('headline.paragraphs'), target: '[data-view="paragraphs"]', title: t('insights.view.paragraphs') },
+  ] as const;
 
   return (
-    <section class="stats" aria-label={t('stats.summary')}>
-      <div class="stats__item stats__item--lead">
-        <button class="stats__label stats__label--action" title={t('stats.rules.open')}
-          onClick={() => { setActiveTool('stats'); appStore.set({ ruleMenuOpen: true }); }}>
-          {t(`headline.primary.${metric}`)}
+    <section class="stats" aria-label={t('stats.summary')} aria-busy={computing}>
+      {items.map(({ key, label, target, title }) => (
+        <button key={key} type="button" title={title}
+          class={key === 'primary' ? 'stats__item stats__item--lead' : 'stats__item'}
+          onClick={() => {
+            appStore.set(key === 'paragraphs'
+              ? { activeTool: 'insights', insightView: 'paragraphs', ruleMenuOpen: false }
+              : { activeTool: 'stats', ruleMenuOpen: key === 'primary' });
+            requestAnimationFrame(() => {
+              const section = document.querySelector<HTMLElement>(target);
+              section?.focus({ preventScroll: true });
+              section?.scrollIntoView({ block: 'start' });
+            });
+          }}>
+          <span class="stats__label"><Icon name={key} />{label}</span>
+          {computing ? <span class="stats__value">…</span> : <NumberValue value={stats[key]} class="stats__value" />}
         </button>
-        <NumberValue value={stats.primary} class="stats__value" />
-      </div>
-      <div class="stats__item">
-        <span class="stats__label">
-          {t('headline.graphemes')}
-          <span class="stats__qualifier">{t('headline.graphemesNote')}</span>
-        </span>
-        <NumberValue value={stats.graphemes} class="stats__value" />
-      </div>
-      <div class="stats__item">
-        <span class="stats__label">{t('headline.paragraphs')}</span>
-        <NumberValue value={stats.paragraphs} class="stats__value" />
-      </div>
+      ))}
     </section>
   );
 }
@@ -177,7 +180,7 @@ function Tools() {
   const indicator = useSelectionIndicator(active);
   const panel = useRef<HTMLDivElement>(null);
   const searchSession = useRef<SearchSession>({ terms: [], draft: '', caseSensitive: true, activeTerm: 0, activeMatch: 0 });
-  const insightSession = useRef<InsightSession>({ view: 'cloud', order: 'document', unit: 'word', filterStopWords: true });
+  const insightSession = useRef<InsightSession>({ order: 'document', unit: 'word', filterStopWords: true });
   useLayoutEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
   }, [active]);
@@ -268,6 +271,7 @@ export function App() {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
       if (!appStore.get().ruleMenuOpen) return;
+      if (document.activeElement?.closest('#textcount-rules')) document.querySelector<HTMLButtonElement>('.rule-trigger')?.focus();
       appStore.set({ ruleMenuOpen: false });
     };
     document.addEventListener('keydown', onKeyDown);

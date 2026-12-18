@@ -10,14 +10,18 @@
  * - Characters: user-perceived characters via `Intl.Segmenter`, never `String.length`.
  * - Whitespace: grapheme clusters made up entirely of `White_Space`; `graphemesNoWhitespace`
  *   is `graphemes - whitespace` by construction.
+ * - Paragraphs: non-blank lines, including lines of only symbols or emoji. CRLF counts as one
+ *   break, as do CR, LF, U+2028 and U+2029. Soft wrapping never starts a new paragraph.
  * - Han: one per code point whose script is Han, including the extension and compatibility
  *   blocks, plus U+3007 and U+3005. CJK punctuation (、。) is `Script=Common`, so it is counted
  *   as punctuation and never as a Han character.
  * - Kana: one per code point, plus the prolonged sound and iteration marks U+30FC/309D/309E/30FD/30FE.
- * - Latin words: one per run of Latin letters; a single `'`, `’`, `‐` or `-` between letters
- *   keeps the run together.
+ * - Latin words: one per run of Latin letters and their combining marks. A single apostrophe
+ *   (U+0027, U+2019) or hyphen (U+002D, U+2010) between letters keeps the run together.
  * - Digit runs: one per run of `\p{Nd}`; a single `.` or `,` between digits keeps it together.
- * - Other scripts: space-separated word runs, one per run. Scripts written without spaces
+ *   Keycap emoji are symbols even when their base is a digit.
+ * - Other scripts: runs of letters with optional marks, stopping at Han, kana or Latin.
+ *   Unattached marks and variation selectors never start a word. Scripts written without spaces
  *   (Thai, Lao, Khmer) cannot be segmented this way and are a documented limitation.
  * - Punctuation: one per code point in category `P`. Emoji and other symbols are not
  *   punctuation; they are still counted in the character totals.
@@ -94,13 +98,15 @@ export interface TextStats {
  * it degrades into the literal text `p{...}`, which matches nothing and raises no error, so
  * every non-ASCII count silently becomes zero.
  */
-const WHITESPACE_RUN = /\p{White_Space}+/yu;
+// A run can swallow line breaks after a non-breaking or ideographic space.
+const WHITESPACE_AT = /\p{White_Space}/yu;
 const PUNCTUATION_AT = /\p{P}/yu;
 const HAN_RUN = /\p{Script=Han}+/yu;
 const KANA_RUN = /[\p{Script=Hiragana}\p{Script=Katakana}\u30FC\u309D\u309E\u30FD\u30FE]+/yu;
-const LATIN_WORD = /\p{Script=Latin}+(?:['\u2019\u2010-]\p{Script=Latin}+)*/yu;
+const LATIN_WORD = /\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['\u2019\u2010-]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*/yu;
 const DIGIT_RUN = /\p{Nd}+(?:[.,]\p{Nd}+)*/yu;
-const OTHER_WORD_RUN = /[\p{L}\p{M}\p{Nl}\p{Mn}\p{Mc}]+/yu;
+const EMOJI_SEQUENCE = /[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F/gu;
+const OTHER_WORD_RUN = /(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}\u30FC\u309D\u309E\u30FD\u30FE])[\p{L}\p{Nl}]\p{M}*)+/yu;
 const ANY_PUNCTUATION = /\p{P}/u;
 
 /**
@@ -165,36 +171,10 @@ function scanLatinWord(text: string, start: number): number {
   return end > i ? end : i;
 }
 
-function scanDigitRun(text: string, start: number): number {
-  const length = text.length;
-  let i = start;
-  for (;;) {
-    while (i < length) {
-      const unit = text.charCodeAt(i);
-      if (unit >= 0x30 && unit <= 0x39) {
-        i++;
-        continue;
-      }
-      break;
-    }
-    if (i + 1 < length && (text.charCodeAt(i) === 0x2e || text.charCodeAt(i) === 0x2c)) {
-      const after = text.charCodeAt(i + 1);
-      if (after >= 0x30 && after <= 0x39) {
-        i++;
-        continue;
-      }
-    }
-    break;
-  }
-  const next = i < length ? text.charCodeAt(i) : -1;
-  if (next >= 0x80) {
-    const end = matchEnd(DIGIT_RUN, text, start);
-    if (end > i) return end;
-  }
-  return i;
-}
-
-export function analyzeText(text: string, settings: CountSettings): TextStats {
+export function analyzeText(input: string, settings: CountSettings): TextStats {
+  // A keycap can end a digit run (321️⃣), and ‼️ starts with punctuation. Treat these
+  // sequences as symbols for word classification only. All lengths use the original input.
+  const text = /[\uFE0F\u20E3]/.test(input) ? input.replace(EMOJI_SEQUENCE, '\uFFFC') : input;
   const length = text.length;
 
   let han = 0;
@@ -219,7 +199,7 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
         continue;
       }
       if (unit >= 0x30 && unit <= 0x39) {
-        i = scanDigitRun(text, i);
+        i = matchEnd(DIGIT_RUN, text, i);
         digitRuns++;
         lineHasContent = true;
         continue;
@@ -235,20 +215,15 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
         i += 1;
         continue;
       }
-      if (ASCII_PUNCTUATION[unit] === 1) {
-        punctuation++;
-        i += 1;
-        lineHasContent = true;
-        continue;
-      }
+      if (ASCII_PUNCTUATION[unit] === 1) punctuation++;
+      lineHasContent = true;
       i += 1;
       continue;
     }
 
-    let end = matchEnd(WHITESPACE_RUN, text, i);
+    let end = matchEnd(WHITESPACE_AT, text, i);
     if (end !== -1) {
-      const codePoint = text.codePointAt(i) ?? 0;
-      if (codePoint === 0x2028 || codePoint === 0x2029) {
+      if (unit === 0x2028 || unit === 0x2029) {
         lineBreaks++;
         if (lineHasContent) paragraphs++;
         lineHasContent = false;
@@ -257,11 +232,11 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
       continue;
     }
 
+    lineHasContent = true;
     end = matchEnd(HAN_RUN, text, i);
     if (end !== -1) {
       han += countCodePointsInRange(text, i, end);
       i = end;
-      lineHasContent = true;
       continue;
     }
 
@@ -269,7 +244,6 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     if (end !== -1) {
       kana += countCodePointsInRange(text, i, end);
       i = end;
-      lineHasContent = true;
       continue;
     }
 
@@ -277,7 +251,6 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     if (end !== -1) {
       latinWords++;
       i = end;
-      lineHasContent = true;
       continue;
     }
 
@@ -285,7 +258,6 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     if (end !== -1) {
       digitRuns++;
       i = end;
-      lineHasContent = true;
       continue;
     }
 
@@ -293,7 +265,6 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     if (PUNCTUATION_AT.test(text)) {
       punctuation++;
       i = PUNCTUATION_AT.lastIndex;
-      lineHasContent = true;
       continue;
     }
 
@@ -301,7 +272,6 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     if (end !== -1) {
       otherWords++;
       i = end;
-      lineHasContent = true;
       continue;
     }
 
@@ -311,20 +281,9 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
 
   if (lineHasContent) paragraphs++;
 
-  const graphemeCounts = countGraphemesAndWhitespace(text);
+  const graphemeCounts = countGraphemesAndWhitespace(input);
   const graphemesNoWhitespace = graphemeCounts.graphemes - graphemeCounts.whitespace;
-  const mixed =
-    han +
-    kana +
-    latinWords +
-    otherWords +
-    (settings.countDigitRuns ? digitRuns : 0) +
-    (settings.countPunctuation ? punctuation : 0);
-
-  return {
-    primary: selectPrimary(settings.primaryMetric, mixed, han, latinWords, graphemesNoWhitespace),
-    primaryMetric: settings.primaryMetric,
-    mixed,
+  return applyCountSettings({
     han,
     kana,
     latinWords,
@@ -334,31 +293,24 @@ export function analyzeText(text: string, settings: CountSettings): TextStats {
     graphemes: graphemeCounts.graphemes,
     whitespace: graphemeCounts.whitespace,
     graphemesNoWhitespace,
-    utf16Length: length,
-    codePoints: codePointLength(text),
+    utf16Length: input.length,
+    codePoints: codePointLength(input),
     lines: length === 0 ? 0 : lineBreaks + 1,
     paragraphs,
-  };
+  }, settings);
 }
 
-function selectPrimary(
-  metric: PrimaryMetricId,
-  mixed: number,
-  han: number,
-  latinWords: number,
-  graphemesNoWhitespace: number,
-): number {
-  switch (metric) {
-    case 'han':
-      return han;
-    case 'latinWords':
-      return latinWords;
-    case 'charsNoSpace':
-      return graphemesNoWhitespace;
-    case 'mixed':
-    default:
-      return mixed;
-  }
+// All four rules depend on the same scan, even if the rule changed mid-flight.
+export function applyCountSettings(
+  counts: Omit<TextStats, 'primary' | 'primaryMetric' | 'mixed'>,
+  settings: CountSettings,
+): TextStats {
+  const { han, kana, latinWords, otherWords, digitRuns, punctuation, graphemesNoWhitespace } = counts;
+  const mixed = han + kana + latinWords + otherWords +
+    (settings.countDigitRuns ? digitRuns : 0) + (settings.countPunctuation ? punctuation : 0);
+  const primaryMetric = settings.primaryMetric;
+  const primary = { mixed, han, latinWords, charsNoSpace: graphemesNoWhitespace }[primaryMetric];
+  return { ...counts, primaryMetric, primary, mixed };
 }
 
 export const EMPTY_STATS: TextStats = {

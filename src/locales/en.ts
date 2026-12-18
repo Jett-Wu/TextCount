@@ -119,25 +119,28 @@ export const en: Messages = {
   'stats.rules.punctuation': 'Count every punctuation mark as one unit',
   'stats.rules.note': 'Changing the rules never edits or clears your text.',
   'stats.rules.options': 'Counted in the headline number',
-  // Short: the editor already carries the actionable prompt, so this only marks the empty state.
-  'stats.emptyHint': 'No data yet',
-  'stats.group.counts': 'Counts',
+  'stats.included': 'Included',
+  'stats.excluded': 'Excluded',
+  'stats.rules.paragraphs': 'Each non-blank line is one paragraph. Soft wrapping does not count.',
+  'stats.mixed': 'Mixed',
+  'editor.selection': 'Selected',
+  'stats.group.counts': 'Word breakdown',
   'stats.group.structure': 'Text structure',
   'stats.rules.explain.mixed':
-    '1 per Han character + 1 per kana character + 1 per English word + 1 per run of digits (optional) + 1 per word in other scripts. Punctuation, whitespace and emoji are excluded by default.',
+    'One per Han character, kana, Latin word or optional number run. Other letter runs end at Han, kana or Latin letters. Punctuation, spaces and emoji are excluded by default.',
   'stats.rules.explain.han':
     'Counts code points whose Unicode script is Han, one each, including the extension and compatibility blocks.',
   'stats.rules.explain.latinWords':
-    'Counts each run of Latin letters as one word; apostrophes and hyphens inside a word do not split it.',
+    'Each run of Latin letters counts as one word. Combining accents, internal apostrophes and hyphens keep the word together.',
   'stats.rules.explain.charsNoSpace':
     'Counts user-perceived characters (Unicode grapheme clusters) and excludes whitespace; an emoji, a flag or an accented letter counts once.',
 
-  'editor.title': 'Text',
-  'editor.placeholder': 'Type or paste here…',
+  'editor.title': 'Full text',
+  'editor.placeholder': 'Type or paste your text',
   'editor.ariaLabel': 'Text input',
   'editor.clear': 'Clear',
   'editor.clearConfirm': 'Click again to clear',
-  'editor.clearConfirmHint': 'This text is long, so clearing needs a second click.',
+  'editor.clearConfirmHint': 'Click again to clear the full text.',
   'editor.copy': 'Copy all',
   'editor.copyHint': 'Copy the whole text to the clipboard',
   'editor.copied': 'Copied',
@@ -149,6 +152,7 @@ export const en: Messages = {
   'editor.degradedNotice':
     'Background counting is unavailable in this browser, so very long texts may pause briefly while counting. Results are still complete.',
 
+  'search.selection': 'Find selection',
   'search.placeholder': 'Find…',
   'search.add': 'Add',
   'search.caseSensitive': 'Match case',
@@ -216,7 +220,6 @@ export const en: Messages = {
   'symbols.group.book-title': 'Title marks',
   'symbols.group.lenticular': 'Lenticular brackets',
   'headline.paragraphs': 'Paragraphs',
-  'stats.more': 'More counts',
   'stats.rules.definition': 'Counting definition',
   'help.title': 'Details',
 };

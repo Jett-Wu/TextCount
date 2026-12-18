@@ -85,10 +85,6 @@ select {
   font-feature-settings: 'tnum' 1;
 }
 
-.muted {
-  color: var(--text-muted);
-}
-
 .icon {
   width: 16px;
   height: 16px;
@@ -105,7 +101,8 @@ select {
  */
 .app {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   height: 100vh;
   height: 100dvh;
@@ -113,6 +110,7 @@ select {
 }
 
 .topbar {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -128,31 +126,18 @@ select {
   min-width: 0;
 }
 
-.brand__mark {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.01em;
-}
+.brand__mark { flex: none; }
 
 .brand__name {
   font-size: var(--size-title);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 650;
+  letter-spacing: -0.035em;
 }
 
 .topbar__controls {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+  gap: var(--space-1);
   justify-content: flex-end;
 }
 
@@ -161,8 +146,8 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex: none;
   padding: 0;
   border: 0;
@@ -174,6 +159,8 @@ select {
   transition: background-color var(--dur-tap) var(--ease), color var(--dur-tap) var(--ease),
     transform var(--dur-tap) var(--ease);
 }
+
+.header-link { margin-left: var(--space-2); }
 
 .header-button:hover,
 .header-link:hover {
@@ -241,76 +228,66 @@ select {
 /* ------------------------------------------------------------------ headline numbers */
 
 /*
- * The numbers sit above the workspace and share its edges. Cells stretch to a common height and
- * the value is bottom-aligned, so the three figures keep one baseline even when a label wraps
- * onto a second line; anything placed below a value would push that single number out of line.
- *
- * Equal tracks and centered label/value pairs keep the summary balanced against the full workspace.
- * Weight and accent distinguish the primary count without shifting the shared numeric baseline.
+ * Equal tracks reserve both ends for the brand and preferences. Bottom alignment keeps the
+ * figures on one baseline when a translation needs an extra line.
  */
 .stats {
+  grid-area: 1 / 1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3) 0;
-  align-items: stretch;
-  padding: var(--space-4) 0 var(--space-5);
+  margin-inline: max(160px, 14%);
+  padding-block: clamp(16px, 2.5vh, 32px);
 }
 
 .stats__item {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   align-items: center;
-  text-align: center;
-  padding-inline: var(--space-2);
-  gap: 2px;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   min-width: 0;
-}
-
-.stats__item + .stats__item {
-  border-left: 1px solid var(--border);
-}
-
-.stats__label--action {
-  align-self: center;
-  padding: 0;
   border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
-  text-align: center;
 }
 
-.stats__label--action:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.stats__item + .stats__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 1px;
+  background: var(--border-strong);
 }
 
 .stats__label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--size-meta);
   color: var(--text-muted);
-}
-
-.stats__qualifier {
-  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .stats__value {
   font-size: var(--size-stat);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-weight: 550;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  transition: transform var(--dur-tap) var(--ease);
 }
 
-.stats__item--lead .stats__label {
-  color: var(--accent);
-  font-weight: 500;
-}
-
-.stats__item--lead .stats__value {
-  font-size: var(--size-stat);
-  font-weight: 600;
-  color: var(--text);
-}
+.stats__item--lead .stats__label,
+.stats__item--lead .stats__value { color: var(--accent); }
+.stats__item--lead .stats__value { font-weight: 650; }
+.stats__item:hover { background: var(--accent-wash); }
+.stats__item:hover .stats__label { color: var(--accent-strong); }
+.stats__item:active .stats__value { transform: scale(.96); }
 
 /* ------------------------------------------------------------------ workspace */
 
@@ -330,6 +307,7 @@ select {
 /* ------------------------------------------------------------------ editor */
 
 .editor {
+  container: editor / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -338,15 +316,7 @@ select {
   border-radius: 0;
   background: var(--surface);
   overflow: hidden;
-  box-shadow: none;
-  transition:
-    border-color var(--dur-tap) var(--ease),
-    box-shadow var(--dur-tap) var(--ease),
-    background-color var(--dur-tab) var(--ease);
-}
-
-.editor:focus-within {
-  box-shadow: inset 0 0 0 1px var(--accent-soft);
+  transition: background-color var(--dur-tab) var(--ease);
 }
 
 .editor__head {
@@ -355,19 +325,31 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 0 var(--space-3) 0 var(--space-5);
+  padding: 0 var(--space-3) 0 var(--editor-inset);
   border-bottom: 1px solid var(--border);
   height: var(--workspace-bar-height);
   min-height: var(--workspace-bar-height);
 }
 
 .editor__title {
-  flex: none;
-  white-space: nowrap;
   font-size: var(--size-control);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
+
+.selection {
+  color: var(--accent-strong);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  animation: panel-enter var(--dur-tab) var(--ease);
+}
+
+.selection__metric { margin-left: var(--space-2); font-weight: 400; }
+.selection__characters { margin-left: var(--space-1); color: var(--text-muted); font-weight: 400; }
+.selection .value { font-size: var(--size-body); font-weight: 600; }
 
 .editor__actions {
   position: relative;
@@ -398,6 +380,7 @@ select {
 @keyframes import-spin { to { transform: rotate(360deg); } }
 
 .editor__body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -406,21 +389,49 @@ select {
 .editor__input {
   flex: 1;
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--editor-inset) max(var(--editor-inset), (100% - 64em) / 2);
   border: 0;
   outline: none;
+  caret-color: var(--accent);
   background: transparent;
   color: var(--text);
   font-size: var(--size-body);
-  line-height: 1.7;
+  line-height: 1.8;
   resize: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 
-.editor__input::placeholder {
+.editor__input:focus-visible { border-radius: 0; box-shadow: inset 2px 0 var(--accent); }
+.editor__input::selection { background-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+.editor__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  font-size: var(--size-title);
+  font-weight: 500;
   color: var(--text-muted);
+}
+.editor__empty svg { color: var(--accent); }
+.editor__shortcut { display: flex; gap: var(--space-1); }
+.editor__shortcut kbd {
+  min-width: 26px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-panel);
+  font: 500 var(--size-meta)/1.5 var(--font-sans);
 }
 
 .editor__foot {
@@ -434,15 +445,13 @@ select {
   min-height: 40px;
 }
 
-.editor__status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  font-size: var(--size-meta);
+.editor__actions [data-control='import'] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
 }
-
-.editor__status:empty { display: none; }
+.editor__actions [data-control='import']:hover { background: var(--accent); color: var(--on-accent); }
+.editor__actions .btn--armed { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 
 /* ------------------------------------------------------------------ tools */
 
@@ -471,6 +480,7 @@ select {
 }
 
 .tools__head > .switcher { width: 100%; min-width: 0; }
+.rule-trigger, [data-view], #textcount-structure { scroll-margin-block-start: var(--space-5); }
 
 .switcher {
   display: flex;
@@ -498,6 +508,7 @@ select {
 
 .tools__head .switcher__item {
   min-width: max-content;
+  padding-inline: 5px;
 }
 
 .switcher__item {
@@ -567,8 +578,8 @@ select {
 
 .switcher__item--on {
   background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
+  color: var(--accent-strong);
+  font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
 
@@ -602,7 +613,6 @@ select {
   to { opacity: 1; }
 }
 
-.more-stats > summary,
 .inline-help > summary {
   display: flex;
   justify-content: space-between;
@@ -614,15 +624,10 @@ select {
   list-style: none;
 }
 
-.more-stats > summary::-webkit-details-marker,
 .inline-help > summary::-webkit-details-marker {
   display: none;
 }
 
-.more-stats[open] > summary .icon { transform: rotate(180deg); }
-.more-stats > summary .icon { transition: transform var(--dur-tab) var(--ease); }
-.more-stats { border-top: 1px solid var(--border); }
-.inline-help .hint + .hint { margin-top: 4px; }
 .inline-help > summary::after { content: '+'; }
 .inline-help[open] > summary::after { content: '−'; }
 
@@ -643,11 +648,11 @@ select {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--surface);
   font-size: var(--size-control);
   cursor: pointer;
   text-align: left;
@@ -661,11 +666,10 @@ select {
   border-color: var(--border-strong);
 }
 
-.rule-trigger__label {
-  color: var(--text-muted);
-}
+.rule-trigger__label { color: var(--text); min-width: 40%; }
 
 .rule-trigger__value {
+  color: var(--accent-strong);
   margin-left: auto;
   font-weight: 500;
   text-align: right;
@@ -679,7 +683,6 @@ select {
 }
 
 .rule-trigger__chevron {
-  margin-left: auto;
   color: var(--text-muted);
   font-size: 12px;
   display: inline-flex;
@@ -769,13 +772,10 @@ select {
   flex: none;
 }
 
-.rules__note {
-  font-size: var(--size-meta);
-  color: var(--accent-strong);
-}
+.rules__group:disabled { display: none; }
 
 .rules__explain {
-  font-size: var(--size-micro);
+  font-size: var(--size-meta);
   line-height: 1.65;
   color: var(--text-muted);
 }
@@ -789,11 +789,73 @@ select {
 }
 
 .panel-heading {
-  font-size: var(--size-meta);
+  font-size: var(--size-control);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text);
+}
+
+.metrics__group + .metrics__group {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.stats-panel .metrics__row,
+.metric-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--space-2);
+  align-items: center;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-header { font-size: var(--size-meta); color: var(--text-muted); }
+.metric-header .panel-heading,
+.stats-panel .metrics__label { text-align: left; overflow-wrap: anywhere; }
+.stats-panel:has(.metrics__selection) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(22%, max-content));
+  column-gap: var(--space-2);
+}
+.stats-panel:has(.metrics__selection) :is(.metrics__group, .metrics, .metrics__row, .metric-header) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.stats-panel :is(.rule-control, .composition, .metrics__group > .panel-heading) { grid-column: 1 / -1; }
+.stats-panel[data-empty='true'] .metrics__value { color: var(--text-muted); font-weight: 400; }
+#textcount-structure:focus { outline: 2px solid var(--accent-soft); outline-offset: var(--space-2); }
+.metrics__selection { font-weight: 600; color: var(--accent-strong); }
+
+[data-metric='han'] { --ink: var(--accent); }
+[data-metric='latinWords'] { --ink: var(--ink-teal); }
+[data-metric='digitRuns'] { --ink: var(--ink-amber); }
+[data-metric='kana'] { --ink: var(--ink-rose); }
+[data-metric='otherWords'] { --ink: var(--ink-sage); }
+[data-metric='punctuation'] { --ink: var(--ink-blue); }
+
+.composition {
+  display: flex;
+  gap: 2px;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin-top: var(--space-1);
+}
+.composition:empty { background: var(--surface-sunken); }
+.composition span { background: var(--ink); }
+
+.metric-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--ink);
+}
+.metric-dot[data-included="false"] {
+  background: none;
+  border: 1.5px solid var(--text-muted);
 }
 
 /*
@@ -810,7 +872,7 @@ select {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 7px 0;
+  padding: 5px 0;
 }
 
 .metrics__label {
@@ -821,8 +883,9 @@ select {
 
 .metrics__value {
   margin: 0;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--size-body);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------------ buttons */
@@ -910,12 +973,6 @@ select {
   line-height: 1;
 }
 
-.btn--armed {
-  border-color: var(--warn);
-  color: var(--warn);
-  background: var(--warn-soft);
-}
-
 /* ------------------------------------------------------------------ forms */
 
 .input {
@@ -967,22 +1024,22 @@ select {
 }
 
 .hint {
-  font-size: var(--size-micro);
+  font-size: var(--size-meta);
   color: var(--text-muted);
   line-height: 1.6;
 }
 
-/*
- * A group of related notes. The panel's 24px rhythm is for separate pieces of information; two
- * sentences that together describe one rule belong 6px apart, with the group 16px from what follows.
- */
-.help {
+.search-options {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  /* Cancels a third of the panel's 24px gap, so the group sits 16px above the results. */
-  margin-bottom: calc(-1 * var(--space-2));
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
 }
+.search-options .check { align-self: center; }
+.search-options .icon { transition: transform var(--dur-tab) var(--ease); }
+.search-options [aria-expanded="true"] .icon { transform: rotate(180deg); }
+.search-selection { gap: var(--space-3); color: var(--accent-strong); }
+.search-selection .term__text { color: var(--text); }
 
 .hint--busy {
   color: var(--accent-strong);
@@ -1011,11 +1068,6 @@ select {
   background: var(--surface-sunken);
   color: var(--text-muted);
   font-size: var(--size-micro);
-}
-
-.pill--busy {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
 }
 
 .pill--warn {
@@ -1101,9 +1153,12 @@ select {
   font-weight: 600;
 }
 
+.term__nav .btn:first-child .icon { transform: rotate(90deg); }
+.term__nav .btn:last-child .icon { transform: rotate(-90deg); }
 .term__nav {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
   padding-top: var(--space-1);
 }
@@ -1254,10 +1309,6 @@ select {
   grid-row: 2;
 }
 
-.chip {
-  border-radius: var(--radius-pill);
-}
-
 .chip:hover,
 .sym:hover {
   border-color: var(--accent);
@@ -1392,10 +1443,6 @@ select {
 }
 
 /* ------------------------------------------------------------------ paragraph and frequency bars */
-
-.metrics--inline {
-  gap: 0;
-}
 
 .bars {
   display: flex;
@@ -1646,10 +1693,8 @@ select {
   border-bottom-color: transparent;
 }
 
-.stats__value,
 .stats__label,
 .stats__item,
-.brand__mark,
 .editor__head,
 .tools__head,
 .editor__foot,
@@ -1674,12 +1719,27 @@ select {
  * earlier they were silently beaten by the very rules they were meant to adjust.
  */
 
+@container editor (max-width: 700px) {
+  .editor__action-label { display: none; }
+  .editor__actions .btn--quiet { padding-inline: var(--space-2); min-width: var(--touch-target); }
+  .editor__head { padding-inline: var(--space-4) var(--space-2); gap: var(--space-2); }
+  .selection__characters { display: none; }
+}
+@container editor (max-width: 480px) {
+  .editor__title { font-size: 13px; }
+  .selection__metric { margin-left: 0; font-size: var(--size-micro); }
+  .editor__empty svg { width: 72px; height: 64px; }
+}
+@container editor (max-width: 380px) {
+  .selection:not([data-rule="mixed"]) .selection__metric { display: none; }
+}
 @media (max-width: 1100px) {
   :root {
     --gutter: 24px;
     /* Narrower together, never per tool: the editor keeps the same width on every tab. */
-    --sidebar-width: 328px;
+    --sidebar-width: 344px;
   }
+  .stats { margin-inline: 152px; }
 }
 
 /*
@@ -1707,18 +1767,14 @@ select {
   }
 
   .stats {
+    margin-inline: 0;
     gap: var(--space-2) 0;
-    padding-bottom: var(--space-4);
-  }
-
-  .stats__item--lead .stats__value {
-    font-size: 26px;
+    padding-block: var(--space-1) var(--space-4);
   }
 
   .stats__value {
     font-size: 26px;
   }
-
 
   .workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -1752,6 +1808,13 @@ select {
   .tools__panel {
     overflow: visible;
   }
+  .rule-trigger, [data-view], #textcount-structure {
+    scroll-margin-block-start: calc(var(--workspace-bar-height) + var(--space-5));
+  }
+  /* A headline shortcut can scroll before the worker supplies the paragraph list. */
+  .panel-body:has([data-view="paragraphs"][aria-pressed="true"]):has(.hint--busy) {
+    min-height: min(460px, 70svh);
+  }
 }
 
 /*
@@ -1769,17 +1832,16 @@ select {
   }
 
   .topbar {
+    grid-area: auto;
     min-height: 48px;
     padding: var(--space-1) 0;
   }
 
   .stats {
+    grid-area: auto;
+    margin-inline: 0;
     gap: var(--space-2) 0;
     padding: var(--space-1) 0 var(--space-3);
-  }
-
-  .stats__item--lead .stats__value {
-    font-size: 18px;
   }
 
   .stats__value {
@@ -1794,6 +1856,16 @@ select {
 
   :root { --workspace-bar-height: 48px; }
 
+  .editor { height: auto; min-height: 0; }
+  .editor__empty svg, .editor__shortcut { display: none; }
+  .import-notice {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100dvh - var(--space-4));
+    overflow: auto;
+  }
   .editor__input {
     padding: var(--space-3) var(--space-4);
   }
@@ -1815,7 +1887,9 @@ select {
   }
 
   .tools__head { padding-inline: var(--space-2); }
-  .tools__head > .switcher > .switcher__item { padding-inline: 6px; }
+  .tools__head > .switcher > .switcher__item { padding-inline: 4px; font-size: 13px; }
+  .rule-trigger, [data-view], #textcount-structure { scroll-margin-block-start: var(--space-3); }
+  .tools .panel-body:has(.hint--busy) { min-height: 0; }
 
   .panel-body {
     padding: var(--space-4);
@@ -1823,13 +1897,9 @@ select {
   }
 }
 
-@media (max-height: 560px) and (min-width: 600px) and (max-width: 900px) {
-  .editor__action-label { display: none; }
-}
-
 @media (max-width: 560px) {
   :root {
-    --gutter: 16px;
+    --gutter: 12px;
   }
 
   .topbar {
@@ -1845,7 +1915,6 @@ select {
     justify-content: flex-end;
   }
 
-
   /* Intrinsic minimums let long counts wrap rather than clip; ordinary counts share equal space. */
   .stats {
     display: flex;
@@ -1856,6 +1925,7 @@ select {
   }
 
   .stats__item {
+    padding-inline: 2px;
     flex: 1 1 0;
     min-width: min-content;
   }
@@ -1864,24 +1934,12 @@ select {
     white-space: nowrap;
   }
 
-  .stats__label {
-    font-size: var(--size-micro);
-  }
-
-  .stats__item--lead .stats__value {
-    font-size: 26px;
-  }
-
-  .stats__value {
-    font-size: 26px;
-  }
-
-  .editor__head {
-    padding-left: var(--space-4);
-  }
-
-  .editor__actions > .btn--quiet { min-width: 36px; padding-inline: var(--space-2); }
-  .editor__action-label { display: none; }
+  .stats__label { font-size: 13px; }
+  .stats__label .icon, .editor__shortcut { display: none; }
+  .header-link { margin-left: 0; }
+  .tools__head { padding-inline: var(--space-2); }
+  .tools__head .switcher__item { font-size: var(--size-meta); }
+  .panel-body { padding: var(--space-4); }
 
   .editor__input {
     padding-left: var(--space-4);
@@ -1911,6 +1969,7 @@ select {
     min-height: var(--touch-target);
   }
   :root { --workspace-bar-height: 64px; }
+  .editor__shortcut { display: none; }
   .header-button,
   .header-link {
     min-width: 44px;
@@ -1926,7 +1985,11 @@ select {
   }
 
   .switcher__item,
-.check,
+  .switcher--sub .switcher__item,
+  .bars__row,
+  .term__button,
+  .inline-help > summary,
+  .check,
   .rules__option {
     min-height: 44px;
   }
@@ -1943,7 +2006,7 @@ select {
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 380px), (max-height: 560px) and (min-width: 600px) and (max-width: 900px) {
   .cloud-control:not(.cloud-control--export) {
     flex-direction: column;
     align-items: stretch;
@@ -1951,14 +2014,17 @@ select {
   }
 
   .cloud-control:not(.cloud-control--export) .cloud-control__label { flex-basis: auto; }
+}
+
+@media (max-width: 380px) {
   /*
    * Four tool tabs share the row. `Symbols` needed 72px untrimmed; trimming here keeps them on one
    * row at the narrowest phones, where the wrap rule below would otherwise push a tab onto a
    * second line.
    */
-  .switcher__item {
-    padding: 6px 4px;
-    font-size: var(--size-meta);
+  .switcher__item, .tools__head .switcher__item {
+    padding: 6px 3px;
+    font-size: 13px;
   }
 
   /*
@@ -1977,21 +2043,14 @@ select {
     flex: 1 1 100%;
   }
 
-  .stats__item:nth-child(2) {
-    border-left: 0;
-  }
+  .stats__item:nth-child(2)::before { display: none; }
 
   .brand__name {
     font-size: 16px;
   }
 
-  .topbar__controls {
-    gap: var(--space-2);
-  }
-
-  .stats__item--lead .stats__value {
-    font-size: 24px;
-  }
+  .topbar__controls { gap: 0; }
+  .brand__mark { width: 28px; height: 28px; }
 
   .stats__value {
     font-size: 24px;

@@ -216,6 +216,9 @@ export type FrequencyUnit = 'word' | 'character';
 export interface FrequencyEntry {
   term: string;
   count: number;
+  /** First token's UTF-16 range in the source. Case folding can change its length. */
+  start: number;
+  end: number;
 }
 
 export interface FrequencyReport {
@@ -325,6 +328,12 @@ function getWordSegmenter(locale: string | undefined): Intl.Segmenter | null {
   return wordSegmenterCache;
 }
 
+function recordTerm(counts: Map<string, FrequencyEntry>, term: string, start: number, end: number): void {
+  const entry = counts.get(term);
+  if (entry) entry.count++;
+  else counts.set(term, { term, count: 1, start, end });
+}
+
 /**
  * Segments and counts in one pass, so a multi-megabyte document never materialises one string per
  * token. Every distinct term is counted: `distinct` is a reported number, not an implementation
@@ -334,27 +343,27 @@ function countWordLike(
   text: string,
   locale: string | undefined,
   keep: (term: string) => boolean,
-  counts: Map<string, number>,
+  counts: Map<string, FrequencyEntry>,
   segmenter: Intl.Segmenter | null,
 ): number {
   let total = 0;
-  const accept = (token: string): void => {
+  const accept = (token: string, start: number): void => {
     total++;
     const term = normalizeTerm(token, locale);
     if (!keep(term)) return;
-    counts.set(term, (counts.get(term) ?? 0) + 1);
+    recordTerm(counts, term, start, start + token.length);
   };
 
   if (segmenter !== null) {
     for (const part of segmenter.segment(text)) {
-      if (part.isWordLike === true) accept(part.segment);
+      if (part.isWordLike === true) accept(part.segment, part.index);
     }
     return total;
   }
 
   FALLBACK_TOKEN.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = FALLBACK_TOKEN.exec(text)) !== null) accept(match[0]);
+  while ((match = FALLBACK_TOKEN.exec(text)) !== null) accept(match[0], match.index);
   return total;
 }
 
@@ -387,15 +396,17 @@ function normalizeTerm(term: string, locale: string | undefined): string {
  * Han and Kana only, one code point per entry: a per-character cloud must never be presented as
  * if it were a Chinese word cloud.
  */
-function countCharacters(text: string): { map: Map<string, number>; total: number } {
-  const map = new Map<string, number>();
+function countCharacters(text: string, counts: Map<string, FrequencyEntry>): number {
   let total = 0;
+  let offset = 0;
   for (const character of text) {
-    if (!HAN_OR_KANA.test(character)) continue;
-    total++;
-    map.set(character, (map.get(character) ?? 0) + 1);
+    if (HAN_OR_KANA.test(character)) {
+      total++;
+      recordTerm(counts, character, offset, offset + character.length);
+    }
+    offset += character.length;
   }
-  return { map, total };
+  return total;
 }
 
 export function analyzeFrequency(text: string, options?: FrequencyOptions): FrequencyReport {
@@ -407,18 +418,13 @@ export function analyzeFrequency(text: string, options?: FrequencyOptions): Freq
   const excludeNumbers = unit === 'word' && (options?.excludeNumbers ?? true);
   const minTermLength = unit === 'word' ? Math.max(1, options?.minTermLength ?? 2) : 1;
 
-  let counted: Map<string, number>;
+  const counted = new Map<string, FrequencyEntry>();
   let totalTokens: number;
-  let distinct: number;
   let degraded = false;
 
   if (unit === 'character') {
-    const characters = countCharacters(text);
-    counted = characters.map;
-    totalTokens = characters.total;
-    distinct = counted.size;
+    totalTokens = countCharacters(text, counted);
   } else {
-    counted = new Map<string, number>();
     const keep = (term: string): boolean => {
       if (excludeNumbers && NO_LETTER.test(term)) return false;
       // A one-character term in a word report is almost always a segmentation fragment rather
@@ -436,15 +442,15 @@ export function analyzeFrequency(text: string, options?: FrequencyOptions): Freq
       try {
         totalTokens = countWordLike(text, locale, keep, counted, segmenter);
       } catch {
-        counted = new Map<string, number>();
+        counted.clear();
         totalTokens = countWordLike(text, locale, keep, counted, null);
         degraded = true;
       }
     }
-    distinct = counted.size;
   }
 
-  const ranked: FrequencyEntry[] = [...counted].map(([term, count]) => ({ term, count }));
+  const distinct = counted.size;
+  const ranked = [...counted.values()];
   /*
    * Ties are broken by code point, not by collation.
    *

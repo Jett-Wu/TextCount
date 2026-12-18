@@ -7,18 +7,18 @@
  * first-load bundle.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { locateFirst, revealRange } from '../app/editor';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { revealRange } from '../app/editor';
 import {
   appStore,
   runInsights,
   useStore,
   useTranslate,
   type InsightsResult,
+  type AppState,
 } from '../app/state';
 import type { FrequencyUnit } from '../core/insights';
 import type { MessageKey } from '../locales';
-import type { CloudWord } from './WordCloud';
 import { useSelectionIndicator } from './common';
 
 const ANALYSIS_DEBOUNCE_MS = 200;
@@ -56,9 +56,9 @@ type CloudShapeId = (typeof CLOUD_SHAPES)[number]['id'];
  */
 const EXPORT_LONG_EDGE = 3000;
 
-type InsightView = 'paragraphs' | 'frequency' | 'cloud';
+type InsightView = AppState['insightView'];
 type ParagraphOrder = 'document' | 'length';
-type Status = 'idle' | 'running' | 'done';
+type Analysis = InsightsResult & { revision: number; filterStopWords: boolean };
 
 /**
  * Ordered by how often the view is actually opened, and the first entry is the default. The cloud
@@ -75,11 +75,9 @@ const VIEW_LABEL: Record<InsightView, MessageKey> = {
   cloud: 'insights.view.cloud',
 };
 
-/** Width of whatever it is attached to, kept current through resizes and panel reflows. */
-function useElementWidth<T extends HTMLElement>(ref: { current: T | null }): number {
+function useElementWidth(element: HTMLElement | null): number {
   const [width, setWidth] = useState(0);
   useEffect(() => {
-    const element = ref.current;
     if (element === null) return undefined;
     const update = (): void => setWidth(element.clientWidth);
     update();
@@ -87,12 +85,11 @@ function useElementWidth<T extends HTMLElement>(ref: { current: T | null }): num
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [element]);
   return width;
 }
 
 export interface InsightSession {
-  view: InsightView;
   order: ParagraphOrder;
   unit: FrequencyUnit;
   filterStopWords: boolean;
@@ -102,35 +99,32 @@ export function InsightsPanel({ session }: { session: { current: InsightSession 
   const t = useTranslate();
   const revision = useStore(appStore, (state) => state.revision);
   const textLength = useStore(appStore, (state) => state.textLength);
-  const [view, setView] = useState(session.current.view);
+  const view = useStore(appStore, state => state.insightView);
   const viewIndicator = useSelectionIndicator(view);
   const [order, setOrder] = useState(session.current.order);
   const [unit, setUnit] = useState(session.current.unit);
   const [filterStopWords, setFilterStopWords] = useState(session.current.filterStopWords);
-  const [data, setData] = useState<InsightsResult | null>(null);
-  const [status, setStatus] = useState<Status>('idle');
-  const [placed, setPlaced] = useState<{ placed: number; total: number } | null>(null);
+  const [data, setData] = useState<Analysis | null>(null);
+  const stale =
+    data?.revision !== revision || data.frequency.unit !== unit || data.filterStopWords !== filterStopWords;
 
   // The inactive panel stays unmounted, so remembering a view never starts background analysis.
   useLayoutEffect(() => {
-    session.current = { view, order, unit, filterStopWords };
-  }, [view, order, unit, filterStopWords]);
+    session.current = { order, unit, filterStopWords };
+  }, [order, unit, filterStopWords]);
 
   useEffect(() => {
     if (textLength === 0) {
       setData(null);
-      setStatus('idle');
       return undefined;
     }
     let cancelled = false;
-    setStatus('running');
     const handle = setTimeout(() => {
       // `null` means the document changed mid-flight; that result describes text which no longer
       // exists, so it is discarded rather than displayed.
       void runInsights(unit, filterStopWords).then((found) => {
         if (cancelled || found === null) return;
-        setData(found);
-        setStatus('done');
+        setData({ ...found, revision, filterStopWords });
       });
     }, ANALYSIS_DEBOUNCE_MS);
     return () => {
@@ -156,7 +150,7 @@ export function InsightsPanel({ session }: { session: { current: InsightSession 
             aria-pressed={id === view}
             /* Language-independent handle: the visible label is translated, the tests are not. */
             data-view={id}
-            onClick={() => setView(id)}
+            onClick={() => appStore.set({ insightView: id })}
           >
             {t(VIEW_LABEL[id])}
           </button>
@@ -165,21 +159,20 @@ export function InsightsPanel({ session }: { session: { current: InsightSession 
 
       {textLength === 0 ? <p class="panel-empty">{t('insights.empty')}</p> : null}
 
-      {textLength > 0 && data === null ? (
+      {textLength > 0 && stale ? (
         <p class="hint hint--busy">{t('insights.running')}</p>
       ) : null}
 
-      {data !== null ? (
+      {data !== null && textLength > 0 ? (
         <>
-          {status === 'running' ? <p class="hint hint--busy">{t('insights.running')}</p> : null}
-
           {view === 'paragraphs' ? (
-            <ParagraphView report={data} order={order} onOrder={setOrder} />
+            <ParagraphView report={data} stale={stale} order={order} onOrder={setOrder} />
           ) : null}
 
           {view === 'frequency' ? (
             <FrequencyView
               report={data}
+              stale={stale}
               unit={unit}
               filterStopWords={filterStopWords}
               onUnit={setUnit}
@@ -187,9 +180,7 @@ export function InsightsPanel({ session }: { session: { current: InsightSession 
             />
           ) : null}
 
-          {view === 'cloud' ? (
-            <CloudView report={data} placed={placed} onPlaced={setPlaced} />
-          ) : null}
+          {view === 'cloud' ? <CloudView report={data} stale={stale} /> : null}
         </>
       ) : null}
     </div>
@@ -198,10 +189,12 @@ export function InsightsPanel({ session }: { session: { current: InsightSession 
 
 function ParagraphView({
   report,
+  stale,
   order,
   onOrder,
 }: {
   report: InsightsResult;
+  stale: boolean;
   order: ParagraphOrder;
   onOrder: (next: ParagraphOrder) => void;
 }) {
@@ -221,7 +214,7 @@ function ParagraphView({
 
   return (
     <>
-      <dl class="metrics metrics--inline">
+      <dl class="metrics">
         <div class="metrics__row">
           <dt class="metrics__label">{t('insights.paragraphs.count')}</dt>
           <dd class="metrics__value">{count}</dd>
@@ -274,7 +267,7 @@ function ParagraphView({
         </button>
       ) : null}
 
-      <ul class="bars">
+      <ul class="bars" inert={stale}>
         {shown.map((paragraph) => (
           <li key={paragraph.index}>
             <button
@@ -307,12 +300,14 @@ function ParagraphView({
 
 function FrequencyView({
   report,
+  stale,
   unit,
   filterStopWords,
   onUnit,
   onFilter,
 }: {
   report: InsightsResult;
+  stale: boolean;
   unit: FrequencyUnit;
   filterStopWords: boolean;
   onUnit: (next: FrequencyUnit) => void;
@@ -346,16 +341,14 @@ function FrequencyView({
       </div>
 
       {unit === 'word' ? (
-        <>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={filterStopWords}
-              onChange={(event) => onFilter(event.currentTarget.checked)}
-            />
-            <span>{t('insights.frequency.filter')}</span>
-          </label>
-        </>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={filterStopWords}
+            onChange={(event) => onFilter(event.currentTarget.checked)}
+          />
+          <span>{t('insights.frequency.filter')}</span>
+        </label>
       ) : (
         <p class="hint">{t('insights.frequency.characterNote')}</p>
       )}
@@ -381,14 +374,14 @@ function FrequencyView({
         </button>
       ) : null}
 
-      <ul class="bars">
+      <ul class="bars" inert={stale}>
         {shown.map((entry, rank) => (
           <li key={entry.term}>
             <button
               type="button"
               class="bars__row"
               title={t('insights.frequency.locate')}
-              onClick={() => locateFirst(entry.term, true)}
+              onClick={() => revealRange(entry.start, entry.end)}
             >
               <span class="bars__index">{rank + 1}</span>
               <span class="bars__term">{entry.term}</span>
@@ -413,18 +406,12 @@ function FrequencyView({
   );
 }
 
-function CloudView({
-  report,
-  placed,
-  onPlaced,
-}: {
-  report: InsightsResult;
-  placed: { placed: number; total: number } | null;
-  onPlaced: (next: { placed: number; total: number }) => void;
-}) {
+function CloudView({ report, stale }: { report: InsightsResult; stale: boolean }) {
   const t = useTranslate();
-  const holder = useRef<HTMLDivElement>(null);
+  // An empty ranking has no canvas. Observe the actual node whenever it reappears.
+  const [holder, setHolder] = useState<HTMLDivElement | null>(null);
   const width = useElementWidth(holder);
+  const [placed, setPlaced] = useState<{ placed: number; total: number } | null>(null);
   const [cloudModule, setCloudModule] = useState<typeof import('./WordCloud') | null>(null);
   const [count, setCount] = useState<number>(30);
   const [shapeId, setShape] = useState<CloudShapeId>('square');
@@ -434,7 +421,7 @@ function CloudView({
   // Code-split: the cloud is the only part of the app that needs a layout engine, so it is
   // fetched the first time somebody actually asks to see it.
   useEffect(() => {
-    if (cloudModule !== null) return undefined;
+    if (holder === null || cloudModule !== null) return undefined;
     let cancelled = false;
     void import('./WordCloud').then((loaded) => {
       if (!cancelled) setCloudModule(loaded);
@@ -442,7 +429,7 @@ function CloudView({
     return () => {
       cancelled = true;
     };
-  }, [cloudModule]);
+  }, [cloudModule, holder]);
 
   const shape = CLOUD_SHAPES.find((option) => option.id === shapeId) ?? CLOUD_SHAPES[0];
   const height = Math.max(120, Math.round((width * shape.height) / shape.width));
@@ -453,12 +440,8 @@ function CloudView({
    * render — which starved the main thread badly enough that clicks on the controls above never
    * completed once the list grew to 70 terms.
    */
-  const words = useMemo<CloudWord[]>(
-    () =>
-      report.frequency.entries.slice(0, count).map((entry) => ({
-        term: entry.term,
-        count: entry.count,
-      })),
+  const words = useMemo(
+    () => report.frequency.entries.slice(0, count),
     [report.frequency.entries, count],
   );
   /*
@@ -473,15 +456,15 @@ function CloudView({
    */
   const density = Math.sqrt((width * height) / Math.max(words.length, 1));
   const cloudMaxFont = Math.min(72, Math.max(14, Math.round(density * 0.59)));
-  const cloudMinFont = Math.max(8, Math.round(cloudMaxFont * 0.35));
-  const ready = cloudModule !== null && width > 0;
+  const cloudMinFont = Math.max(12, Math.round(cloudMaxFont * 0.35));
+  const ready = !stale && cloudModule !== null && width > 0;
 
   if (report.frequency.entries.length === 0) {
     return <p class="panel-empty">{t('insights.cloud.empty')}</p>;
   }
 
   const download = (kind: 'svg' | 'png'): void => {
-    const svg = holder.current?.querySelector('svg');
+    const svg = holder?.querySelector('svg');
     if (cloudModule === null || svg === null || svg === undefined) return;
     setExportFailed(false);
     const filename = `textcount-wordcloud.${kind}`;
@@ -576,11 +559,13 @@ function CloudView({
       */}
       <div
         class="cloud"
-        ref={holder}
+        ref={setHolder}
+        inert={stale}
         data-testid="cloud-fit"
         data-placed={placed?.placed ?? 0}
         data-total={placed?.total ?? words.length}
-      >        {cloudModule === null || width === 0 ? (
+      >
+        {cloudModule === null || width === 0 ? (
           <p class="hint hint--busy">{t('insights.cloud.loading')}</p>
         ) : (
           <cloudModule.WordCloud
@@ -590,8 +575,11 @@ function CloudView({
             minFontSize={cloudMinFont}
             maxFontSize={cloudMaxFont}
             ariaLabel={t('insights.view.cloud')}
-            onLayout={onPlaced}
-            onSelect={(term) => locateFirst(term, true)}
+            onLayout={setPlaced}
+            onSelect={(term) => {
+              const word = words.find((entry) => entry.term === term);
+              if (word) revealRange(word.start, word.end);
+            }}
           />
         )}
       </div>

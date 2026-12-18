@@ -103,10 +103,11 @@ export function DocumentImport({ editor }: { editor: { current: HTMLTextAreaElem
         event.currentTarget.value = '';
         if (file) void start(file);
       }} />
-    <button ref={trigger} class="btn btn--quiet btn--icon" type="button" data-control="import"
+    <button ref={trigger} class="btn btn--quiet" type="button" data-control="import"
       aria-label={t('import.open')} title={t('import.hint')} aria-expanded={state.phase !== 'idle'}
       aria-controls="document-import-notice" onClick={() => input.current?.click()}>
       <Icon name="import" />
+      <span class="editor__action-label">{t('import.open')}</span>
     </button>
     {state.phase !== 'idle' && <div class="import-notice" id="document-import-notice"
       role={state.phase === 'ready' ? 'dialog' : 'status'} aria-label={t('import.open')}>

@@ -14,7 +14,14 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { EMPTY_STATS, analyzeText, normalizeCountSettings, type CountSettings, type TextStats } from '../core/count';
+import {
+  EMPTY_STATS,
+  analyzeText,
+  applyCountSettings,
+  normalizeCountSettings,
+  type CountSettings,
+  type TextStats,
+} from '../core/count';
 import {
   analyzeFrequency,
   analyzeParagraphs,
@@ -48,6 +55,7 @@ export interface AppState {
   locale: LocaleId;
   theme: ThemePreference;
   activeTool: ToolId;
+  insightView: 'cloud' | 'frequency' | 'paragraphs';
   ruleMenuOpen: boolean;
   revision: number;
   textLength: number;
@@ -55,6 +63,8 @@ export interface AppState {
   workerActive: boolean;
   engineDegraded: boolean;
   stats: TextStats;
+  selection: TextStats | null;
+  selecting: boolean;
   countSettings: CountSettings;
 }
 
@@ -180,6 +190,7 @@ export const appStore = new Store<AppState>({
   locale: loadLocale(),
   theme: loadTheme(),
   activeTool: 'stats',
+  insightView: 'cloud',
   ruleMenuOpen: false,
   revision: 0,
   textLength: 0,
@@ -187,6 +198,8 @@ export const appStore = new Store<AppState>({
   workerActive: false,
   engineDegraded: false,
   stats: EMPTY_STATS,
+  selection: null,
+  selecting: false,
   countSettings: loadCountSettings(),
 });
 
@@ -267,29 +280,45 @@ function postToWorker<R extends WorkerResponse>(
 
 /* ------------------------------------------------------------------ analysis */
 
-function applyStats(stats: TextStats, forRevision: number): void {
-  if (forRevision !== revision) return;
-  appStore.set({ stats, computing: false });
+async function scanLongText(text: string, forRevision: number): Promise<TextStats | null> {
+  const settings = appStore.get().countSettings;
+  const instance = getWorker();
+  if (instance) {
+    appStore.set({ workerActive: true });
+    try {
+      const response = await postToWorker(instance, { kind: 'analyze', text, settings });
+      if (forRevision !== revision) return null;
+      if (response.kind === 'analyze') return applyCountSettings(response.stats, appStore.get().countSettings);
+    } catch {
+      // A failed worker must never leave an incomplete count.
+    }
+  }
+  return forRevision === revision ? analyzeText(text, appStore.get().countSettings) : null;
 }
 
-async function analyzeInWorker(
-  text: string,
-  settings: CountSettings,
-  forRevision: number,
-): Promise<void> {
-  const instance = getWorker();
-  if (instance === null) {
-    await Promise.resolve();
-    if (forRevision === revision) applyStats(analyzeText(text, settings), forRevision);
-    return;
-  }
-  appStore.set({ workerActive: true });
-  try {
-    const response = await postToWorker(instance, { kind: 'analyze', text, settings });
-    if (response.kind === 'analyze') applyStats(response.stats, forRevision);
-    else applyStats(analyzeText(text, settings), forRevision);
-  } catch {
-    if (forRevision === revision) applyStats(analyzeText(text, settings), forRevision);
+// Moving the selection does not change the document revision. Its offsets can change
+// while an earlier selection is still queued in the same worker.
+let range: { start: number; end: number } | null = null;
+let selectionTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function setSelection(start: number, end: number): void {
+  if (range?.start === start && range.end === end) return;
+  if (start === end && !range) return;
+  clearTimeout(selectionTimer);
+  const next = start === end ? null : { start, end };
+  range = next;
+  if (!next || end - start === currentText.length) {
+    const { stats, computing } = appStore.get();
+    appStore.set({ selection: next && !computing ? stats : null, selecting: false });
+  } else if (end - start <= INLINE_ANALYSIS_LIMIT) {
+    const selection = analyzeText(currentText.slice(start, end), appStore.get().countSettings);
+    appStore.set({ selecting: false, selection });
+  } else {
+    appStore.set({ selection: null, selecting: true });
+    selectionTimer = setTimeout(async () => {
+      const selection = await scanLongText(currentText.slice(start, end), revision);
+      if (range === next && selection) appStore.set({ selection, selecting: false });
+    }, LARGE_TEXT_DEBOUNCE_MS);
   }
 }
 
@@ -304,21 +333,24 @@ function scheduleAnalysis(): void {
   }
 
   if (text.length <= INLINE_ANALYSIS_LIMIT) {
-    appStore.set({ workerActive: false });
-    applyStats(analyzeText(text, settings), forRevision);
+    appStore.set({ workerActive: false, computing: false, stats: analyzeText(text, settings) });
     return;
   }
 
   appStore.set({ computing: true });
-  debounceTimer = setTimeout(() => {
+  debounceTimer = setTimeout(async () => {
     debounceTimer = null;
-    void analyzeInWorker(text, settings, forRevision);
+    const stats = await scanLongText(text, forRevision);
+    if (!stats || forRevision !== revision) return;
+    const allSelected = range?.start === 0 && range.end === text.length;
+    appStore.set({ stats, computing: false, ...(allSelected && { selection: stats }) });
   }, LARGE_TEXT_DEBOUNCE_MS);
 }
 
 /** Replaces the document. The only writer of the text. */
 export function setText(next: string): void {
   if (next === currentText) return;
+  setSelection(0, 0);
   currentText = next;
   revision += 1;
   appStore.set({ revision, textLength: next.length });
@@ -326,10 +358,13 @@ export function setText(next: string): void {
 }
 
 export function setCountSettings(next: CountSettings): void {
-  appStore.set({ countSettings: next });
+  const { stats, selection } = appStore.get();
+  appStore.set({
+    countSettings: next,
+    stats: applyCountSettings(stats, next),
+    selection: selection && applyCountSettings(selection, next),
+  });
   writePreference(RULES_KEY, JSON.stringify(next));
-  appStore.set({ computing: currentText.length > INLINE_ANALYSIS_LIMIT });
-  scheduleAnalysis();
 }
 
 export function setActiveTool(tool: ToolId): void {

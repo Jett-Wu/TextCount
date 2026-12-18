@@ -53,8 +53,6 @@ const GROUP_LABELS: Record<string, MessageKey> = {
   lenticular: 'symbols.group.lenticular',
 };
 
-type InspectorStatus = 'idle' | 'running' | 'done';
-
 /**
  * A symbol the reader is walking through. The offsets belong to one revision of the text, so the
  * whole state is dropped when the document changes rather than being re-validated.
@@ -74,25 +72,22 @@ export function InspectorPanel() {
   const t = useTranslate();
   const revision = useStore(appStore, (state) => state.revision);
   const textLength = useStore(appStore, (state) => state.textLength);
-  const [report, setReport] = useState<SymbolReport | null>(null);
-  const [status, setStatus] = useState<InspectorStatus>('idle');
+  const [data, setData] = useState<{ revision: number; report: SymbolReport } | null>(null);
+  const report = data?.revision === revision ? data.report : null;
   const [active, setActive] = useState<ActiveSymbol | null>(null);
 
   useEffect(() => {
     setActive(null);
     if (textLength === 0) {
-      setReport(null);
-      setStatus('idle');
+      setData(null);
       return;
     }
     let cancelled = false;
-    setStatus('running');
     const handle = setTimeout(() => {
       // `null` means the document changed while the scan was running.
       void runSymbols().then((found) => {
         if (cancelled || found === null) return;
-        setReport(found);
-        setStatus('done');
+        setData({ revision, report: found });
       });
     }, SYMBOL_DEBOUNCE_MS);
     return () => {
@@ -174,8 +169,6 @@ export function InspectorPanel() {
 
   return (
     <div class="panel-body">
-      {status === 'running' ? <p class="hint hint--busy">{t('symbols.loading')}</p> : null}
-
       <div class="sym-total">
         <span class="sym-total__label">{t('symbols.total')}</span>
         <span class="value sym-total__value">{report.total}</span>
@@ -234,7 +227,7 @@ export function InspectorPanel() {
         </>
       ) : null}
 
-      <h3 class="panel-heading">{t('symbols.categories')}</h3>
+      {!report.empty && <h3 class="panel-heading">{t('symbols.categories')}</h3>}
       {report.categories
         .filter((category) => category.count > 0)
         .map((category) => (
@@ -269,10 +262,6 @@ export function InspectorPanel() {
             </div>
           </section>
         ))}
-
-      <details class="inline-help">
-        <summary>{t('help.title')}</summary>
-        </details>
     </div>
   );
 }

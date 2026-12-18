@@ -7,14 +7,20 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
-import { revealRange } from '../app/editor';
+import { revealRange, selectedTerm } from '../app/editor';
 import { appStore, getText, runFind, useStore, useTranslate } from '../app/state';
+import { Icon } from './common';
 import { contextAround, type MatchResult } from '../core/search';
 
 const SEARCH_DEBOUNCE_MS = 120;
 const CONTEXT_RADIUS = 90;
 
-type SearchStatus = 'idle' | 'running' | 'done';
+interface SearchResults {
+  terms: string[];
+  revision: number;
+  caseSensitive: boolean;
+  matches: MatchResult[];
+}
 
 export interface SearchSession {
   terms: string[];
@@ -27,11 +33,14 @@ export interface SearchSession {
 export function SearchPanel({ session }: { session: { current: SearchSession } }) {
   const t = useTranslate();
   const revision = useStore(appStore, (state) => state.revision);
+  const selection = useStore(appStore, (state) => state.selection ? selectedTerm() : '');
+  const [helpOpen, setHelpOpen] = useState(false);
   const [terms, setTerms] = useState(session.current.terms);
   const [draft, setDraft] = useState(session.current.draft);
   const [caseSensitive, setCaseSensitive] = useState(session.current.caseSensitive);
-  const [results, setResults] = useState<MatchResult[]>([]);
-  const [status, setStatus] = useState<SearchStatus>('idle');
+  const [report, setReport] = useState<SearchResults | null>(null);
+  const results = report?.terms === terms && report.revision === revision && report.caseSensitive === caseSensitive
+    ? report.matches : null;
   const [activeTerm, setActiveTerm] = useState(session.current.activeTerm);
   const [activeMatch, setActiveMatch] = useState(session.current.activeMatch);
 
@@ -42,19 +51,16 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
 
   useEffect(() => {
     if (terms.length === 0) {
-      setResults([]);
-      setStatus('idle');
+      setReport(null);
       return;
     }
     let cancelled = false;
-    setStatus('running');
     const handle = setTimeout(() => {
       // `null` means the document changed mid-flight: the numbers would describe text the user
       // has already edited, so they are dropped rather than displayed.
       void runFind(terms, caseSensitive).then((found) => {
         if (cancelled || found === null) return;
-        setResults(found);
-        setStatus('done');
+        setReport({ terms, revision, caseSensitive, matches: found });
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
@@ -63,9 +69,9 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
     };
   }, [terms, caseSensitive, revision]);
 
-  const termCount = results.length;
+  const termCount = terms.length;
   const safeTerm = termCount === 0 ? 0 : Math.min(activeTerm, termCount - 1);
-  const activeResult = results[safeTerm];
+  const activeResult = results?.[safeTerm];
   const navigable = activeResult?.positions.length ?? 0;
   const safeMatch = navigable === 0 ? 0 : Math.min(activeMatch, navigable - 1);
 
@@ -77,19 +83,22 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
     return contextAround(getText(), start, length, CONTEXT_RADIUS);
   }, [activeResult, safeMatch, navigable, revision]);
 
-  const addTerm = (): void => {
-    const term = draft;
+  const addTerm = (term: string): void => {
     if (term.length === 0) return;
-    setTerms((previous) => (previous.includes(term) ? previous : [...previous, term]));
+    const existing = terms.indexOf(term);
+    if (existing === -1) setTerms([...terms, term]);
     setDraft('');
-    setActiveTerm(terms.length);
+    setActiveTerm(existing === -1 ? terms.length : existing);
     setActiveMatch(0);
   };
 
   const removeTerm = (index: number): void => {
     setTerms((previous) => previous.filter((_, position) => position !== index));
-    setActiveTerm((previous) => (previous >= index ? Math.max(0, previous - 1) : previous));
-    setActiveMatch(0);
+    if (index < activeTerm) setActiveTerm(activeTerm - 1);
+    if (index === activeTerm) {
+      setActiveTerm(Math.max(0, Math.min(index, terms.length - 2)));
+      setActiveMatch(0);
+    }
   };
 
   /**
@@ -99,14 +108,14 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
   const selectTerm = (termIndex: number): void => {
     setActiveTerm(termIndex);
     setActiveMatch(0);
-    const result = results[termIndex];
+    const result = results?.[termIndex];
     const start = result?.positions[0];
     if (result === undefined || start === undefined) return;
     revealRange(start, start + (result.lengths[0] ?? result.term.length));
   };
 
   const step = (termIndex: number, delta: number): void => {
-    const result = results[termIndex];
+    const result = results?.[termIndex];
     if (result === undefined || result.positions.length === 0) {
       selectTerm(termIndex);
       return;
@@ -134,10 +143,14 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
         class="search-form"
         onSubmit={(event) => {
           event.preventDefault();
-          addTerm();
+          addTerm(draft);
         }}
       >
         <input
+          autocomplete="off"
+          autoCorrect="off"
+          autocapitalize="off"
+          spellcheck={false}
           class="input"
           type="text"
           value={draft}
@@ -150,34 +163,37 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
         </button>
       </form>
 
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={caseSensitive}
-          onChange={(event) => setCaseSensitive(event.currentTarget.checked)}
-        />
-        <span>{t('search.caseSensitive')}</span>
-      </label>
+      <div class="search-options">
+        <label class="check">
+          <input type="checkbox" checked={caseSensitive}
+            onChange={(event) => setCaseSensitive(event.currentTarget.checked)} />
+          <span>{t('search.caseSensitive')}</span>
+        </label>
+        <button class="btn btn--quiet" type="button" aria-expanded={helpOpen}
+          aria-controls="search-help" onClick={() => setHelpOpen(!helpOpen)}>
+          {t('help.title')} <Icon name="chevron" />
+        </button>
+      </div>
+      <p id="search-help" class="hint" hidden={!helpOpen}>{t('search.hint')}</p>
 
-      <details class="inline-help">
-        <summary>{t('help.title')}</summary>
-        <p class="hint">{t('search.hint')}</p>
-      </details>
-
-      {terms.length === 0 ? <p class="panel-empty">{t('search.empty')}</p> : null}
-      {status === 'running' && terms.length > 0 ? (
+      {selection && !draft && !terms.includes(selection) ? (
+        <button type="button" class="btn search-selection" onClick={() => addTerm(selection)}>
+          {t('search.selection')} <span class="term__text">{selection}</span>
+        </button>
+      ) : terms.length === 0 ? <p class="panel-empty">{t('search.empty')}</p> : null}
+      {!results && terms.length > 0 ? (
         <p class="hint hint--busy">{t('search.running')}</p>
       ) : null}
 
       <ul class="term-list">
         {terms.map((term, index) => {
-          const result = results[index];
+          const result = results?.[index];
           const count = result?.count ?? 0;
           const isActive = index === safeTerm && terms.length > 0;
           const positionCount = result?.positions.length ?? 0;
           return (
             <li
-              key={`${term}-${index}`}
+              key={term}
               class={isActive ? 'term term--active' : 'term'}
               data-testid="search-term"
             >
@@ -190,7 +206,7 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
                 >
                   <span class="term__text">{term}</span>
                   <span class={count > 0 ? 'term__count term__count--hit' : 'term__count'}>
-                    {matchLabel(count)}
+                    {result ? matchLabel(count) : '…'}
                   </span>
                 </button>
                 <button
@@ -199,11 +215,11 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
                   onClick={() => removeTerm(index)}
                   aria-label={`${t('search.remove')}: ${term}`}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </div>
 
-              {isActive && positionCount > 0 ? (
+              {isActive && positionCount > 1 ? (
                 <div class="term__nav">
                   <button
                     type="button"
@@ -211,7 +227,7 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
                     onClick={() => step(index, -1)}
                     aria-label={t('search.prev')}
                   >
-                    ‹
+                    <Icon name="chevron" />
                   </button>
                   <span class="term__position">
                     {t('search.position', { index: safeMatch + 1, total: positionCount })}
@@ -222,7 +238,7 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
                     onClick={() => step(index, 1)}
                     aria-label={t('search.next')}
                   >
-                    ›
+                    <Icon name="chevron" />
                   </button>
                 </div>
               ) : null}
@@ -237,7 +253,7 @@ export function SearchPanel({ session }: { session: { current: SearchSession } }
         })}
       </ul>
 
-      {activeResult !== undefined && activeResult.count === 0 && status === 'done' ? (
+      {activeResult !== undefined && activeResult.count === 0 ? (
         <div class="context context--empty" data-testid="search-context-empty">
           <span class="context__empty">{t('search.noMatchDetail')}</span>
         </div>

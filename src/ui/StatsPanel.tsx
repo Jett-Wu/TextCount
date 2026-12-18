@@ -7,27 +7,8 @@
  */
 
 import { appStore, setCountSettings, useStore, useTranslate } from '../app/state';
-import { PRIMARY_METRICS, type CountSettings, type PrimaryMetricId } from '../core/count';
-import type { MessageKey } from '../locales';
+import { PRIMARY_METRICS, type CountSettings } from '../core/count';
 import { Icon, NumberValue } from './common';
-
-const METRIC_LABEL: Record<PrimaryMetricId, MessageKey> = {
-  mixed: 'stats.rules.primary.mixed',
-  han: 'stats.rules.primary.han',
-  latinWords: 'stats.rules.primary.latinWords',
-  charsNoSpace: 'stats.rules.primary.charsNoSpace',
-};
-
-/**
- * One explanation at a time, matching the selected metric. Showing all four turned the menu
- * into a wall of small print that pushed the numbers off screen.
- */
-const METRIC_EXPLANATION: Record<PrimaryMetricId, MessageKey> = {
-  mixed: 'stats.rules.explain.mixed',
-  han: 'stats.rules.explain.han',
-  latinWords: 'stats.rules.explain.latinWords',
-  charsNoSpace: 'stats.rules.explain.charsNoSpace',
-};
 
 function RuleMenu() {
   const t = useTranslate();
@@ -48,12 +29,12 @@ function RuleMenu() {
               checked={settings.primaryMetric === metric}
               onChange={() => patch({ primaryMetric: metric })}
             />
-            <span>{t(METRIC_LABEL[metric])}</span>
+            <span>{t(`stats.rules.primary.${metric}`)}</span>
           </label>
         ))}
       </fieldset>
 
-      <fieldset class="rules__group">
+      <fieldset class="rules__group" disabled={settings.primaryMetric !== 'mixed'}>
         <legend class="rules__legend">{t('stats.rules.options')}</legend>
         <label class="rules__option">
           <input
@@ -75,85 +56,66 @@ function RuleMenu() {
 
       <details class="inline-help rules__details">
         <summary>{t('stats.rules.definition')}</summary>
-        <p class="rules__explain">{t(METRIC_EXPLANATION[settings.primaryMetric])}</p>
+        <p class="rules__explain">{t(`stats.rules.explain.${settings.primaryMetric}`)} {t('stats.rules.paragraphs')}</p>
       </details>
     </div>
   );
 }
 
-interface Row {
-  key: MessageKey;
-  value: number;
-  /** Optional rows stay hidden while they would only ever read 0. */
-  optional?: boolean;
-}
-
-const COUNT_ROWS: Row[] = [
-  { key: 'stats.metric.han', value: 0 },
-  { key: 'stats.metric.latinWords', value: 0 },
-  { key: 'stats.metric.digitRuns', value: 0 },
-  { key: 'stats.metric.kana', value: 0, optional: true },
-  { key: 'stats.metric.otherWords', value: 0, optional: true },
-  { key: 'stats.metric.punctuation', value: 0 },
-];
-
-const STRUCTURE_ROWS: Row[] = [
-  { key: 'stats.metric.graphemes', value: 0 },
-  { key: 'headline.primary.charsNoSpace', value: 0 },
-  { key: 'stats.metric.whitespace', value: 0 },
-  { key: 'stats.metric.lines', value: 0 },
-  { key: 'stats.metric.paragraphs', value: 0 },
-  { key: 'stats.metric.utf16Length', value: 0 },
-];
+type CountKey = 'han' | 'latinWords' | 'digitRuns' | 'kana' | 'otherWords' | 'punctuation';
+const COUNTS: CountKey[] = ['han', 'latinWords', 'digitRuns', 'kana', 'otherWords', 'punctuation'];
+const STRUCTURE = ['graphemes', 'graphemesNoWhitespace', 'whitespace', 'lines', 'paragraphs', 'utf16Length'] as const;
 
 export function StatsPanel() {
   const t = useTranslate();
   const stats = useStore(appStore, (state) => state.stats);
+  const selection = useStore(appStore, (state) => state.selection);
+  const settings = useStore(appStore, (state) => state.countSettings);
   const rulesOpen = useStore(appStore, (state) => state.ruleMenuOpen);
-  const textLength = useStore(appStore, (state) => state.textLength);
-
-  const values: Record<string, number> = {
-    'stats.metric.han': stats.han,
-    'stats.metric.latinWords': stats.latinWords,
-    'stats.metric.digitRuns': stats.digitRuns,
-    'stats.metric.kana': stats.kana,
-    'stats.metric.otherWords': stats.otherWords,
-    'stats.metric.punctuation': stats.punctuation,
-    'stats.metric.graphemes': stats.graphemes,
-    'headline.primary.charsNoSpace': stats.graphemesNoWhitespace,
-    'stats.metric.whitespace': stats.whitespace,
-    'stats.metric.lines': stats.lines,
-    'stats.metric.paragraphs': stats.paragraphs,
-    'stats.metric.utf16Length': stats.utf16Length,
+  const computing = useStore(appStore, (state) => state.computing);
+  const empty = useStore(appStore, (state) => state.textLength === 0);
+  const counts = COUNTS.filter(key =>
+    (key !== 'kana' && key !== 'otherWords') || (!computing && stats[key]) || selection?.[key],
+  );
+  const included = (key: CountKey) => {
+    if (settings.primaryMetric === 'charsNoSpace') return undefined;
+    if (settings.primaryMetric !== 'mixed') return key === settings.primaryMetric;
+    if (key === 'punctuation') return settings.countPunctuation;
+    return key !== 'digitRuns' || settings.countDigitRuns;
   };
 
-  const visible = (rows: Row[]): Row[] =>
-    rows.filter((row) => row.optional !== true || (values[row.key] ?? 0) > 0);
-
-  const renderRows = (rows: Row[]) => (
-    <dl class="metrics">
-      {visible(rows).map((row) => (
-        <div class="metrics__row" key={row.key}>
-          <dt class="metrics__label">{t(row.key)}</dt>
-          <dd class="metrics__value">
-            <NumberValue value={values[row.key] ?? 0} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const row = (key: CountKey | typeof STRUCTURE[number], counted?: boolean) => {
+    if (!selection && (key === 'graphemes' || key === 'paragraphs')) return null;
+    const label = key === 'graphemesNoWhitespace' ? 'headline.primary.charsNoSpace' : `stats.metric.${key}` as const;
+    return (
+      <div class="metrics__row" key={key} data-metric={key}>
+        <dt class="metrics__label">
+          {counted !== undefined && <span class="metric-dot" data-included={counted} role="img"
+            aria-label={t(counted ? 'stats.included' : 'stats.excluded')}
+            title={t(counted ? 'stats.included' : 'stats.excluded')} />}
+          {t(label)}
+        </dt>
+        {selection && <dd class="metrics__selection"><NumberValue value={selection[key]} /></dd>}
+        <dd class="metrics__value">{empty || computing ? '—' : <NumberValue value={stats[key]} />}</dd>
+      </div>
+    );
+  };
 
   return (
-    <div class="panel-body">
+    <div class="panel-body stats-panel" data-empty={empty} aria-busy={computing}>
       <div class="rule-control">
         <button
           type="button"
           class="rule-trigger"
+          aria-label={t('stats.rules.open')}
           aria-expanded={rulesOpen}
           aria-controls="textcount-rules"
           onClick={() => appStore.set({ ruleMenuOpen: !rulesOpen })}
         >
           <span class="rule-trigger__label">{t('stats.rules.open')}</span>
+          <span class="rule-trigger__value">
+            {t(settings.primaryMetric === 'mixed' ? 'stats.mixed' : `stats.rules.primary.${settings.primaryMetric}`)}
+          </span>
           <span class="rule-trigger__chevron" aria-hidden="true">
             <Icon name="chevron" />
           </span>
@@ -166,21 +128,21 @@ export function StatsPanel() {
         </div>
       </div>
 
-      {textLength === 0 ? (
-        <p class="panel-empty">{t('stats.emptyHint')}</p>
-      ) : (
-        <>
-          <section class="metrics__group">
-            {renderRows(COUNT_ROWS)}
-          </section>
-          <details class="more-stats">
-            <summary>{t('stats.more')}<Icon name="chevron" /></summary>
-            <section class="metrics__group">
-            {renderRows(STRUCTURE_ROWS)}
-            </section>
-          </details>
-        </>
-      )}
+      <section class="metrics__group">
+        <div class="metric-header">
+          <h3 class="panel-heading">{t('stats.group.counts')}</h3>
+          {selection && <><span class="metrics__selection">{t('editor.selection')}</span><span>{t('editor.title')}</span></>}
+        </div>
+        {settings.primaryMetric === 'mixed' && <div class="composition" aria-hidden="true">
+          {!computing && counts.filter(key => included(key) && stats[key] > 0).map(key =>
+            <span key={key} data-metric={key} style={{ flex: stats[key] }} />)}
+        </div>}
+        <dl class="metrics">{counts.map(key => row(key, included(key)))}</dl>
+      </section>
+      <section class="metrics__group" id="textcount-structure" tabIndex={-1}>
+        <h3 class="panel-heading">{t('stats.group.structure')}</h3>
+        <dl class="metrics">{STRUCTURE.map(key => row(key))}</dl>
+      </section>
     </div>
   );
 }

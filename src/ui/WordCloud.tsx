@@ -79,9 +79,6 @@ const SPIRAL_MAX_STEPS = 12000;
 const MAX_WORDS = 128;
 const DEFAULT_PADDING = 4;
 const FALLBACK_FONT = 12;
-/** Kept in sync with `--font-sans` in src/styles/tokens.css. */
-const FONT_STACK =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 const EMPTY_RESULT: CloudLayoutResult = { placements: [], placed: 0, total: 0 };
 
 function clamp(value: number, low: number, high: number): number {
@@ -127,7 +124,7 @@ export function computeCloudLayout(
   options: { padding?: number; fontFamily?: string } = {},
 ): CloudLayoutResult {
   const padding = options.padding ?? DEFAULT_PADDING;
-  const family = options.fontFamily ?? FONT_STACK;
+  const family = options.fontFamily ?? getComputedStyle(document.body).fontFamily;
   if (!(width > 0) || !(height > 0) || words.length === 0) return EMPTY_RESULT;
 
   const minSize = clamp(Number.isFinite(minFontSize) ? minFontSize : FALLBACK_FONT, 1, Math.max(height, 1));
@@ -172,6 +169,8 @@ export function computeCloudLayout(
   const placements: CloudPlacement[] = [];
   const centreX = width / 2;
   const centreY = height / 2;
+  // The spiral never returns once its radius exceeds the distance to a corner.
+  const radiusLimit = Math.hypot(centreX, centreY);
 
   for (const item of ranked) {
     const lineHeight = item.fontSize * 1.1;
@@ -187,6 +186,7 @@ export function computeCloudLayout(
     for (let step = 0; step < SPIRAL_MAX_STEPS; step += 1) {
       const angle = step * SPIRAL_ANGLE_RAD;
       const radius = step * SPIRAL_STEP_PX;
+      if (radius > radiusLimit) break;
       const x = centreX + radius * Math.cos(angle) - rectW / 2;
       const y = centreY + radius * Math.sin(angle) - rectH / 2;
       if (x < 0 || y < 0 || x + rectW > width || y + rectH > height) continue;
@@ -303,8 +303,8 @@ export function WordCloud({
               text-anchor="middle"
               dominant-baseline="middle"
               fill="currentColor"
-              // Opacity, not colour: it rides on the inherited ink, so both themes stay readable.
-              fill-opacity={0.55 + (0.45 * (placement.fontSize - minFontSize)) / scale}
+              // Below 70% the smallest words lose contrast on the light panel.
+              fill-opacity={0.7 + (0.3 * (placement.fontSize - minFontSize)) / scale}
             >
               <title>{label}</title>
               {placement.term}
