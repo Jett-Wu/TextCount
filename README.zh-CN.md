@@ -1,10 +1,11 @@
+<p align="center"><strong><a href="https://jett-wu.github.io/TextCount/">https://jett-wu.github.io/TextCount/</a></strong></p>
+
 <h1 align="center">
   <a href="https://jett-wu.github.io/TextCount/"><img src="docs/textcount-banner.svg" width="1200" alt="TextCount"></a>
 </h1>
 
 <p align="center">
   <strong>中英混排字数统计，正文只在浏览器里处理。</strong><br>
-  <a href="https://jett-wu.github.io/TextCount/"><strong>在线使用 ↗</strong></a> ·
   <a href="#计数规则">计数规则</a> · <a href="README.md">English</a>
 </p>
 

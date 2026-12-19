@@ -1,10 +1,11 @@
+<p align="center"><strong><a href="https://jett-wu.github.io/TextCount/">https://jett-wu.github.io/TextCount/</a></strong></p>
+
 <h1 align="center">
   <a href="https://jett-wu.github.io/TextCount/"><img src="docs/textcount-banner.svg" width="1200" alt="TextCount"></a>
 </h1>
 
 <p align="center">
   <strong>A word and character counter for Chinese and English.</strong><br>
-  <a href="https://jett-wu.github.io/TextCount/"><strong>Open app ↗</strong></a> ·
   <a href="#counting-rules">Counting rules</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
